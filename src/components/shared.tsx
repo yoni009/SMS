@@ -1,5 +1,14 @@
-import React from 'react';
-import { AlertCircle, CheckCircle2, Download, Inbox, X } from 'lucide-react';
+import React, { useEffect } from 'react';
+import {
+  AlertCircle,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  CheckCircle2,
+  Download,
+  Inbox,
+  X,
+} from 'lucide-react';
 
 export function StatusLabel({ status }: { status: string }) {
   const s = (status || '').toUpperCase();
@@ -33,7 +42,7 @@ export function NoticeBanner({
   return (
     <>
       {notice && (
-        <div className="px-4 py-3 bg-[#EEF5FF] border border-[#BFDBFE] rounded-xl text-[13px] text-[#003D99] flex items-center justify-between gap-3 shadow-[0_1px_2px_rgba(0,102,255,0.06)]">
+        <div className="erp-view-enter px-4 py-3 bg-[#EEF5FF] border border-[#BFDBFE] rounded-xl text-[13px] text-[#003D99] flex items-center justify-between gap-3 shadow-[0_1px_2px_rgba(0,102,255,0.06)]">
           <div className="flex items-center gap-2.5 min-w-0">
             <CheckCircle2 className="w-4 h-4 text-[#0066FF] shrink-0" />
             <span className="truncate font-medium">{notice}</span>
@@ -50,7 +59,7 @@ export function NoticeBanner({
         </div>
       )}
       {error && (
-        <div className="px-4 py-3 bg-rose-50 border border-rose-200 rounded-xl text-[13px] text-rose-800 flex items-center gap-2.5">
+        <div className="erp-view-enter px-4 py-3 bg-rose-50 border border-rose-200 rounded-xl text-[13px] text-rose-800 flex items-center gap-2.5">
           <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
           <span className="font-medium">{error}</span>
         </div>
@@ -98,11 +107,28 @@ export function Modal({
   children: React.ReactNode;
   wide?: boolean;
 }) {
+  useEffect(() => {
+    if (!open) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [open, onClose]);
+
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-[2px] p-4 overflow-y-auto">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-[3px] p-4 overflow-y-auto"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div
-        className={`bg-white border border-slate-200 rounded-xl shadow-[0_20px_50px_rgba(15,23,42,0.18)] w-full ${
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className={`erp-modal-enter bg-white border border-slate-200 rounded-xl shadow-[0_24px_60px_rgba(15,23,42,0.2)] w-full ${
           wide ? 'max-w-4xl' : 'max-w-xl'
         } max-h-[90vh] flex flex-col overflow-hidden`}
       >
@@ -123,6 +149,43 @@ export function Modal({
         <div className="p-6 overflow-y-auto">{children}</div>
       </div>
     </div>
+  );
+}
+
+export function SortableTh({
+  label,
+  active,
+  direction,
+  align = 'left',
+  onClick,
+}: {
+  label: string;
+  active: boolean;
+  direction: 'asc' | 'desc';
+  align?: 'left' | 'right';
+  onClick: () => void;
+}) {
+  return (
+    <th className={`erp-th ${align === 'right' ? 'text-right' : 'text-left'}`}>
+      <button
+        type="button"
+        onClick={onClick}
+        className={`inline-flex items-center gap-1 font-semibold uppercase tracking-wider text-[11px] transition-colors cursor-pointer ${
+          active ? 'text-[#0052CC]' : 'text-slate-500 hover:text-slate-900'
+        }`}
+      >
+        <span>{label}</span>
+        {active ? (
+          direction === 'asc' ? (
+            <ArrowUp className="w-3 h-3 text-[#0066FF]" />
+          ) : (
+            <ArrowDown className="w-3 h-3 text-[#0066FF]" />
+          )
+        ) : (
+          <ArrowUpDown className="w-3 h-3 text-slate-400" />
+        )}
+      </button>
+    </th>
   );
 }
 
@@ -182,10 +245,22 @@ export function EmptyState({
 
 export function LoadingRows({ rows = 5 }: { rows?: number }) {
   return (
-    <div className="space-y-2.5 py-2">
-      {Array.from({ length: rows }).map((_, i) => (
-        <div key={i} className="h-11 bg-white border border-slate-200/70 rounded-lg animate-pulse" />
-      ))}
+    <div className="erp-card overflow-hidden">
+      <div className="h-10 bg-[#F8FAFF] border-b border-slate-200/80 px-4 flex items-center gap-4">
+        <div className="h-3 w-24 rounded erp-skeleton" />
+        <div className="h-3 w-36 rounded erp-skeleton" />
+        <div className="h-3 w-20 rounded erp-skeleton ml-auto" />
+      </div>
+      <div className="divide-y divide-slate-100">
+        {Array.from({ length: rows }).map((_, i) => (
+          <div key={i} className="h-12 px-4 flex items-center gap-4">
+            <div className="h-3.5 w-20 rounded erp-skeleton" />
+            <div className="h-3.5 w-44 rounded erp-skeleton" />
+            <div className="h-3.5 w-28 rounded erp-skeleton hidden sm:block" />
+            <div className="h-3.5 w-20 rounded erp-skeleton ml-auto" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

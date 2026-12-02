@@ -26,6 +26,8 @@ import {
   ArrowRight,
   ShieldCheck,
   CheckCircle2,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
 import { auth, googleAuthProvider } from './lib/firebase';
 import { apiFetch, setRoleViewHeader, setDemoPreviewMode } from './lib/api';
@@ -36,6 +38,7 @@ import { FinanceModule } from './components/FinanceModule';
 import { HrPayrollModule } from './components/HrPayrollModule';
 import { InventoryExpensesAccountingModule } from './components/InventoryExpensesAccountingModule';
 import { AcademicsNotificationsSettingsModule } from './components/AcademicsNotificationsSettingsModule';
+import { CommandPalette } from './components/CommandPalette';
 
 interface MeResponse {
   user: {
@@ -130,11 +133,15 @@ export default function App() {
   const [locale, setLocale] = useState<Locale>('en');
   const [roleView, setRoleView] = useState<string>('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
   const [preselectedStudentCode, setPreselectedStudentCode] = useState<string | undefined>(undefined);
   const [quickStudentJump, setQuickStudentJump] = useState('');
   const [authError, setAuthError] = useState('');
   const [onboardingBusy, setOnboardingBusy] = useState(false);
   const [heroShowcaseTab, setHeroShowcaseTab] = useState<'ledger' | 'checkout' | 'payroll'>('ledger');
+  const [heroPreviewStudent, setHeroPreviewStudent] = useState<'STU-2026-004' | 'STU-2026-001' | 'STU-2026-007'>('STU-2026-004');
+  const [heroPreviewGateway, setHeroPreviewGateway] = useState('Telebirr');
 
   const [newSchool, setNewSchool] = useState({
     name: '',
@@ -155,6 +162,17 @@ export default function App() {
       setAuthReady(true);
     });
     return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
   const enterDemoPreview = () => {
@@ -325,25 +343,28 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setHeroShowcaseTab('ledger')}
-                className={`whitespace-nowrap shrink-0 cursor-pointer transition-colors ${heroShowcaseTab === 'ledger' ? 'text-[#0066FF] font-semibold' : 'hover:text-slate-900'}`}
+                data-active={heroShowcaseTab === 'ledger'}
+                className={`erp-nav-link whitespace-nowrap shrink-0 cursor-pointer ${heroShowcaseTab === 'ledger' ? 'text-[#0066FF] font-semibold' : 'hover:text-slate-900'}`}
               >
                 General Ledger
               </button>
               <button
                 type="button"
                 onClick={() => setHeroShowcaseTab('checkout')}
-                className={`whitespace-nowrap shrink-0 cursor-pointer transition-colors ${heroShowcaseTab === 'checkout' ? 'text-[#0066FF] font-semibold' : 'hover:text-slate-900'}`}
+                data-active={heroShowcaseTab === 'checkout'}
+                className={`erp-nav-link whitespace-nowrap shrink-0 cursor-pointer ${heroShowcaseTab === 'checkout' ? 'text-[#0066FF] font-semibold' : 'hover:text-slate-900'}`}
               >
                 Student-ID Pay
               </button>
               <button
                 type="button"
                 onClick={() => setHeroShowcaseTab('payroll')}
-                className={`whitespace-nowrap shrink-0 cursor-pointer transition-colors ${heroShowcaseTab === 'payroll' ? 'text-[#0066FF] font-semibold' : 'hover:text-slate-900'}`}
+                data-active={heroShowcaseTab === 'payroll'}
+                className={`erp-nav-link whitespace-nowrap shrink-0 cursor-pointer ${heroShowcaseTab === 'payroll' ? 'text-[#0066FF] font-semibold' : 'hover:text-slate-900'}`}
               >
                 Ethiopian Payroll
               </button>
-              <a href="#capabilities" className="hover:text-slate-900 whitespace-nowrap shrink-0 transition-colors">
+              <a href="#capabilities" className="erp-nav-link hover:text-slate-900 whitespace-nowrap shrink-0">
                 Architecture
               </a>
             </nav>
@@ -357,7 +378,7 @@ export default function App() {
         </header>
 
         {/* Full-Width Split Hero */}
-        <main id="top" className="flex-1">
+        <main id="top" className="flex-1 erp-hero-grid">
           <section className="max-w-7xl mx-auto px-6 lg:px-10 py-12 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
             <div className="lg:col-span-6 space-y-6">
               <div className="text-xs font-semibold text-[#0066FF] tracking-wide uppercase">
@@ -431,7 +452,7 @@ export default function App() {
                 </div>
 
                 {heroShowcaseTab === 'ledger' && (
-                  <div className="p-6 space-y-5">
+                  <div key="ledger" className="erp-view-enter p-6 space-y-5">
                     <div className="grid grid-cols-3 gap-4">
                       <div className="p-3.5 rounded-xl bg-[#F8FAFF] border border-[#DCEBFF]">
                         <div className="text-[11px] text-slate-500 font-medium">Collected Income</div>
@@ -456,14 +477,14 @@ export default function App() {
                         <span className="font-mono font-semibold text-[#0066FF] tabular-nums">92%</span>
                       </div>
                       <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                        <div className="h-full bg-[#0066FF] rounded-full w-[92%]" />
+                        <div className="h-full bg-[#0066FF] rounded-full w-[92%] transition-all duration-500" />
                       </div>
                       <div className="flex items-center justify-between text-xs pt-1">
                         <span className="font-semibold text-slate-800">Grade 9 — Section A Collection</span>
                         <span className="font-mono font-semibold text-[#00B4FF] tabular-nums">84%</span>
                       </div>
                       <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                        <div className="h-full bg-[#00B4FF] rounded-full w-[84%]" />
+                        <div className="h-full bg-[#00B4FF] rounded-full w-[84%] transition-all duration-500" />
                       </div>
                     </div>
 
@@ -477,36 +498,85 @@ export default function App() {
                 )}
 
                 {heroShowcaseTab === 'checkout' && (
-                  <div className="p-6 space-y-4">
+                  <div key="checkout" className="erp-view-enter p-6 space-y-4">
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className="text-slate-500 font-medium">Test Student ID Lookup:</span>
+                      <div className="flex items-center gap-1.5">
+                        {(['STU-2026-004', 'STU-2026-001', 'STU-2026-007'] as const).map((code) => (
+                          <button
+                            key={code}
+                            type="button"
+                            onClick={() => setHeroPreviewStudent(code)}
+                            className={`px-2 py-0.5 font-mono rounded border transition-colors cursor-pointer ${
+                              heroPreviewStudent === code
+                                ? 'bg-[#EEF5FF] border-[#0066FF] text-[#0052CC] font-semibold'
+                                : 'bg-white border-slate-200 text-slate-600 hover:border-[#BFDBFE]'
+                            }`}
+                          >
+                            {code}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
                     <div className="flex items-center justify-between p-4 rounded-xl bg-[#F8FAFF] border border-[#DCEBFF]">
                       <div>
-                        <div className="text-[11px] font-mono font-semibold text-[#0052CC]">STU-2026-004</div>
-                        <div className="text-sm font-bold text-slate-900">Hanna Tesfaye · Grade 9</div>
+                        <div className="text-[11px] font-mono font-semibold text-[#0052CC]">{heroPreviewStudent}</div>
+                        <div className="text-sm font-bold text-slate-900">
+                          {heroPreviewStudent === 'STU-2026-004'
+                            ? 'Hanna Tesfaye · Grade 9'
+                            : heroPreviewStudent === 'STU-2026-001'
+                              ? 'Samuel Girma · Grade 10'
+                              : 'Bereket Alemu · Grade 8'}
+                        </div>
                       </div>
                       <div className="text-right">
                         <div className="text-[11px] text-slate-500">Outstanding Tuition</div>
-                        <div className="text-base font-bold font-mono tabular-nums text-rose-600">ETB 13,500.00</div>
+                        <div className="text-base font-bold font-mono tabular-nums text-rose-600">
+                          {heroPreviewStudent === 'STU-2026-004'
+                            ? 'ETB 13,500.00'
+                            : heroPreviewStudent === 'STU-2026-001'
+                              ? 'ETB 0.00 (PAID)'
+                              : 'ETB 6,800.00'}
+                        </div>
                       </div>
                     </div>
 
                     <div className="grid grid-cols-3 gap-2 text-xs">
-                      {['Telebirr', 'CBE Birr', 'Chapa'].map((gw, i) => (
-                        <div
-                          key={gw}
-                          className={`p-3 rounded-lg border ${i === 0 ? 'border-[#0066FF] bg-[#EEF5FF] text-[#0052CC] font-semibold' : 'border-slate-200 text-slate-700'}`}
-                        >
-                          <div>{gw}</div>
-                          <div className="text-[10px] text-slate-500 mt-0.5">Sandbox Ready</div>
-                        </div>
-                      ))}
+                      {['Telebirr', 'CBE Birr', 'Chapa'].map((gw) => {
+                        const active = heroPreviewGateway === gw;
+                        return (
+                          <button
+                            key={gw}
+                            type="button"
+                            onClick={() => setHeroPreviewGateway(gw)}
+                            className={`p-3 text-left rounded-lg border transition-all cursor-pointer ${
+                              active
+                                ? 'border-[#0066FF] bg-[#EEF5FF] text-[#0052CC] font-semibold shadow-[0_0_0_2px_rgba(0,102,255,0.1)]'
+                                : 'border-slate-200 text-slate-700 hover:border-[#BFDBFE]'
+                            }`}
+                          >
+                            <div>{gw}</div>
+                            <div className="text-[10px] text-slate-500 mt-0.5">Sandbox Ready</div>
+                          </button>
+                        );
+                      })}
                     </div>
 
                     <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
                       <span className="text-slate-500 inline-flex items-center gap-1.5">
                         <CheckCircle2 className="w-3.5 h-3.5 text-[#0066FF]" />
-                        Instant Digital Receipt + GL Posting
+                        {heroPreviewGateway} Digital Receipt + GL Posting
                       </span>
-                      <button type="button" onClick={enterDemoPreview} className="font-semibold text-[#0066FF] hover:underline cursor-pointer">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPreselectedStudentCode(heroPreviewStudent);
+                          enterDemoPreview();
+                          setActiveNav('parentPortal');
+                        }}
+                        className="font-semibold text-[#0066FF] hover:underline cursor-pointer"
+                      >
                         Try Checkout →
                       </button>
                     </div>
@@ -514,7 +584,7 @@ export default function App() {
                 )}
 
                 {heroShowcaseTab === 'payroll' && (
-                  <div className="p-6 space-y-4">
+                  <div key="payroll" className="erp-view-enter p-6 space-y-4">
                     <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                       <div>
                         <div className="text-xs font-bold text-slate-900">Payroll Period: 2026-12 (Tahsas 2019)</div>
@@ -538,7 +608,14 @@ export default function App() {
 
                     <div className="pt-2 flex items-center justify-between text-xs">
                       <span className="text-slate-500">Includes Printable Employee Payslips</span>
-                      <button type="button" onClick={enterDemoPreview} className="font-semibold text-[#0066FF] hover:underline cursor-pointer">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          enterDemoPreview();
+                          setActiveNav('payroll');
+                        }}
+                        className="font-semibold text-[#0066FF] hover:underline cursor-pointer"
+                      >
                         Inspect Payroll →
                       </button>
                     </div>
@@ -698,17 +775,26 @@ export default function App() {
     <div className="min-h-screen bg-[#F8FAFF] flex">
       {/* Grouped Enterprise Sidebar */}
       <aside
-        className={`no-print fixed inset-y-0 left-0 z-40 w-64 bg-white text-slate-700 flex flex-col border-r border-slate-200/90 transition-transform lg:static lg:translate-x-0 ${
-          mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
+        className={`no-print fixed inset-y-0 left-0 z-40 bg-white text-slate-700 flex flex-col border-r border-slate-200/90 transition-all duration-200 lg:static lg:translate-x-0 ${
+          sidebarCollapsed ? 'lg:w-[74px] w-64' : 'w-64'
+        } ${mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}`}
       >
-        <div className="px-5 h-16 border-b border-slate-200/80 flex items-center justify-between">
+        <div className={`h-16 border-b border-slate-200/80 flex items-center justify-between ${sidebarCollapsed ? 'lg:px-3.5 px-5' : 'px-5'}`}>
           <div className="flex items-center gap-2.5 min-w-0">
             <BrandMark />
-            <span className="font-display text-sm font-bold text-slate-900 tracking-tight truncate">
+            <span className={`font-display text-sm font-bold text-slate-900 tracking-tight truncate ${sidebarCollapsed ? 'lg:hidden' : ''}`}>
               {t(locale, 'brand')}
             </span>
           </div>
+          <button
+            type="button"
+            onClick={() => setSidebarCollapsed((v) => !v)}
+            className="hidden lg:inline-flex p-1.5 text-slate-400 hover:text-[#0052CC] hover:bg-[#F4F8FF] rounded-lg transition-colors cursor-pointer"
+            title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          >
+            {sidebarCollapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
+          </button>
           <button
             type="button"
             onClick={() => setMobileMenuOpen(false)}
@@ -719,7 +805,7 @@ export default function App() {
           </button>
         </div>
 
-        <div className="px-4 py-3 border-b border-slate-200/80 bg-[#FAFCFF]">
+        <div className={`px-4 py-3 border-b border-slate-200/80 bg-[#FAFCFF] ${sidebarCollapsed ? 'lg:hidden' : ''}`}>
           <div className="text-[11px] font-medium text-slate-500">Active Institution</div>
           <div className="text-xs font-bold text-slate-900 truncate mt-0.5">{schoolName}</div>
         </div>
@@ -730,7 +816,7 @@ export default function App() {
             if (items.length === 0) return null;
             return (
               <div key={group} className="space-y-1">
-                <div className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                <div className={`px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 ${sidebarCollapsed ? 'lg:hidden' : ''}`}>
                   {group}
                 </div>
                 <div className="space-y-0.5">
@@ -741,18 +827,21 @@ export default function App() {
                       <button
                         key={item.key}
                         type="button"
+                        title={t(locale, item.key)}
                         onClick={() => {
                           setActiveNav(item.key);
                           setMobileMenuOpen(false);
                         }}
                         className={`w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium rounded-lg transition-all whitespace-nowrap cursor-pointer ${
+                          sidebarCollapsed ? 'lg:justify-center lg:px-2' : ''
+                        } ${
                           active
                             ? 'bg-[#0066FF] text-white shadow-[0_2px_10px_rgba(0,102,255,0.28)]'
                             : 'text-slate-600 hover:bg-[#F4F8FF] hover:text-[#0052CC]'
                         }`}
                       >
                         <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-white' : 'text-slate-400'}`} />
-                        <span className="truncate">{t(locale, item.key)}</span>
+                        <span className={`truncate ${sidebarCollapsed ? 'lg:hidden' : ''}`}>{t(locale, item.key)}</span>
                       </button>
                     );
                   })}
@@ -763,11 +852,11 @@ export default function App() {
         </nav>
 
         <div className="p-3.5 border-t border-slate-200/80 bg-[#FAFCFF] space-y-2.5">
-          <div className="flex items-center gap-2.5 px-1">
-            <div className="w-8 h-8 rounded-lg bg-[#EEF5FF] border border-[#BFDBFE] text-[#0052CC] text-xs font-bold flex items-center justify-center shrink-0">
+          <div className={`flex items-center gap-2.5 px-1 ${sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''}`}>
+            <div className="w-8 h-8 rounded-lg bg-[#EEF5FF] border border-[#BFDBFE] text-[#0052CC] text-xs font-bold flex items-center justify-center shrink-0" title={me?.user.fullName}>
               {userInitials}
             </div>
-            <div className="min-w-0">
+            <div className={`min-w-0 ${sidebarCollapsed ? 'lg:hidden' : ''}`}>
               <div className="text-xs font-semibold text-slate-900 truncate">{me?.user.fullName}</div>
               <div className="text-[11px] text-slate-500 truncate">{me?.user.email}</div>
             </div>
@@ -775,10 +864,11 @@ export default function App() {
           <button
             type="button"
             onClick={handleSignOut}
+            title={t(locale, 'signOut')}
             className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:text-[#0052CC] hover:border-[#BFDBFE] hover:bg-[#F4F8FF] transition-colors cursor-pointer"
           >
-            <LogOut className="w-3.5 h-3.5" />
-            <span>{t(locale, 'signOut')}</span>
+            <LogOut className="w-3.5 h-3.5 shrink-0" />
+            <span className={sidebarCollapsed ? 'lg:hidden' : ''}>{t(locale, 'signOut')}</span>
           </button>
         </div>
       </aside>
@@ -803,14 +893,25 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
-            <form onSubmit={handleQuickStudentJump} className="hidden md:block relative">
+            <button
+              type="button"
+              onClick={() => setCmdOpen(true)}
+              className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 text-xs text-slate-500 bg-[#F8FAFC] border border-slate-200 rounded-lg hover:border-[#BFDBFE] hover:text-[#0052CC] transition-colors cursor-pointer"
+              title="Open Quick Command Palette"
+            >
+              <Search className="w-3.5 h-3.5 text-slate-400" />
+              <span>Quick Command</span>
+              <span className="erp-kbd">⌘K</span>
+            </button>
+
+            <form onSubmit={handleQuickStudentJump} className="hidden xl:block relative">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={quickStudentJump}
                 onChange={(e) => setQuickStudentJump(e.target.value)}
-                placeholder="Quick Pay Student ID..."
-                className="w-48 pl-8 pr-3 py-1.5 text-xs font-mono bg-[#F8FAFC] border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-[#0066FF] focus:ring-2 focus:ring-[#0066FF]/10 transition-all"
+                placeholder="Pay Student ID..."
+                className="w-40 pl-8 pr-3 py-1.5 text-xs font-mono bg-[#F8FAFC] border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-[#0066FF] focus:ring-2 focus:ring-[#0066FF]/10 transition-all"
               />
             </form>
 
@@ -877,7 +978,7 @@ export default function App() {
           {loadingMe && !me ? (
             <div className="text-xs text-slate-500 py-12 text-center">Loading institution workspace...</div>
           ) : (
-            <>
+            <div key={activeNav} className="erp-view-enter">
               {activeNav === 'overview' && (
                 <OverviewDashboard
                   locale={locale}
@@ -928,10 +1029,28 @@ export default function App() {
                   onReloadContext={loadContext}
                 />
               )}
-            </>
+            </div>
           )}
         </main>
       </div>
+
+      <CommandPalette
+        open={cmdOpen}
+        onClose={() => setCmdOpen(false)}
+        navItems={visibleNav.map((item) => ({
+          key: item.key,
+          label: t(locale, item.key),
+          group: item.group,
+          icon: item.icon,
+        }))}
+        onNavigate={(key) => setActiveNav(key as NavKey)}
+        onPayStudent={(code) => {
+          setPreselectedStudentCode(code);
+          setActiveNav('parentPortal');
+        }}
+        onToggleLocale={handleLocaleToggle}
+        localeLabel={locale === 'en' ? 'አማርኛ' : 'English'}
+      />
     </div>
   );
 }

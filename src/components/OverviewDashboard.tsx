@@ -78,6 +78,7 @@ export function OverviewDashboard({
   const [error, setError] = useState('');
   const [range, setRange] = useState('year');
   const [branchId, setBranchId] = useState<string>('');
+  const [chartMode, setChartMode] = useState<'area' | 'bar'>('area');
 
   const load = async () => {
     setLoading(true);
@@ -268,11 +269,19 @@ export function OverviewDashboard({
               <CheckCircle2 className="w-4 h-4" />
             </div>
           </div>
-          <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-            <span className="text-slate-500">Collection Rate</span>
-            <span className="font-mono font-bold text-[#0052CC] tabular-nums">
-              {kpis.collectionRatePercent}% Collected
-            </span>
+          <div className="mt-4 pt-3 border-t border-slate-100 space-y-1.5 text-xs">
+            <div className="flex items-center justify-between">
+              <span className="text-slate-500">Collection Rate</span>
+              <span className="font-mono font-bold text-[#0052CC] tabular-nums">
+                {kpis.collectionRatePercent}% Collected
+              </span>
+            </div>
+            <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[#0066FF] to-[#00B4FF] transition-all duration-500"
+                style={{ width: `${Math.min(100, Math.max(0, kpis.collectionRatePercent))}%` }}
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -313,7 +322,7 @@ export function OverviewDashboard({
               <h3 className="text-[15px] font-bold text-slate-900 tracking-tight">Revenue vs. Operating Expenditure</h3>
               <p className="text-xs text-slate-500 mt-0.5">Monthly cash flow trajectory in Ethiopian Birr (ETB)</p>
             </div>
-            <div className="flex items-center gap-4 text-xs">
+            <div className="flex items-center gap-3 flex-wrap text-xs">
               <span className="inline-flex items-center gap-1.5 text-slate-600 font-medium">
                 <span className="w-2.5 h-2.5 rounded-xs bg-[#0066FF]" />
                 Revenue
@@ -322,6 +331,26 @@ export function OverviewDashboard({
                 <span className="w-2.5 h-2.5 rounded-xs bg-[#00B4FF]" />
                 Expenses
               </span>
+              <div className="inline-flex items-center gap-0.5 p-0.5 bg-[#F1F6FF] border border-[#DCEBFF] rounded-md">
+                <button
+                  type="button"
+                  onClick={() => setChartMode('area')}
+                  className={`px-2 py-1 text-[11px] font-semibold rounded transition-colors cursor-pointer ${
+                    chartMode === 'area' ? 'bg-[#0066FF] text-white' : 'text-slate-600 hover:text-[#0052CC]'
+                  }`}
+                >
+                  Area
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setChartMode('bar')}
+                  className={`px-2 py-1 text-[11px] font-semibold rounded transition-colors cursor-pointer ${
+                    chartMode === 'bar' ? 'bg-[#0066FF] text-white' : 'text-slate-600 hover:text-[#0052CC]'
+                  }`}
+                >
+                  Bars
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={() => onNavigate('accounting')}
@@ -333,32 +362,52 @@ export function OverviewDashboard({
           </div>
           <div className="h-68">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={data.cashFlowTrend} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="neonRevGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#0066FF" stopOpacity={0.22} />
-                    <stop offset="95%" stopColor="#0066FF" stopOpacity={0.01} />
-                  </linearGradient>
-                  <linearGradient id="neonExpGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#00B4FF" stopOpacity={0.18} />
-                    <stop offset="95%" stopColor="#00B4FF" stopOpacity={0.01} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#EEF2F6" vertical={false} />
-                <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} width={58} />
-                <Tooltip
-                  formatter={(value: unknown) => `${Number(value).toLocaleString()} ETB`}
-                  contentStyle={{
-                    fontSize: '12px',
-                    borderRadius: '10px',
-                    borderColor: '#DCEBFF',
-                    boxShadow: '0 10px 25px rgba(15, 23, 42, 0.08)',
-                  }}
-                />
-                <Area type="monotone" dataKey="revenueEtb" name="Revenue" stroke="#0066FF" fill="url(#neonRevGrad)" strokeWidth={2.5} />
-                <Area type="monotone" dataKey="expenseEtb" name="Expenses" stroke="#00B4FF" fill="url(#neonExpGrad)" strokeWidth={2} />
-              </AreaChart>
+              {chartMode === 'area' ? (
+                <AreaChart data={data.cashFlowTrend} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="neonRevGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#0066FF" stopOpacity={0.22} />
+                      <stop offset="95%" stopColor="#0066FF" stopOpacity={0.01} />
+                    </linearGradient>
+                    <linearGradient id="neonExpGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#00B4FF" stopOpacity={0.18} />
+                      <stop offset="95%" stopColor="#00B4FF" stopOpacity={0.01} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#EEF2F6" vertical={false} />
+                  <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} width={58} />
+                  <Tooltip
+                    formatter={(value: unknown) => `${Number(value).toLocaleString()} ETB`}
+                    contentStyle={{
+                      fontSize: '12px',
+                      borderRadius: '10px',
+                      borderColor: '#DCEBFF',
+                      boxShadow: '0 10px 25px rgba(15, 23, 42, 0.08)',
+                    }}
+                  />
+                  <Area type="monotone" dataKey="revenueEtb" name="Revenue" stroke="#0066FF" fill="url(#neonRevGrad)" strokeWidth={2.5} />
+                  <Area type="monotone" dataKey="expenseEtb" name="Expenses" stroke="#00B4FF" fill="url(#neonExpGrad)" strokeWidth={2} />
+                </AreaChart>
+              ) : (
+                <BarChart data={data.cashFlowTrend} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#EEF2F6" vertical={false} />
+                  <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} width={58} />
+                  <Tooltip
+                    formatter={(value: unknown) => `${Number(value).toLocaleString()} ETB`}
+                    cursor={{ fill: '#F4F8FF' }}
+                    contentStyle={{
+                      fontSize: '12px',
+                      borderRadius: '10px',
+                      borderColor: '#DCEBFF',
+                      boxShadow: '0 10px 25px rgba(15, 23, 42, 0.08)',
+                    }}
+                  />
+                  <Bar dataKey="revenueEtb" name="Revenue" fill="#0066FF" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="expenseEtb" name="Expenses" fill="#00B4FF" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              )}
             </ResponsiveContainer>
           </div>
         </div>

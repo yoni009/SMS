@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Plus, Search, Upload, CreditCard, Printer, ArrowRightLeft } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { formatETB } from '../lib/i18n';
@@ -9,6 +9,7 @@ import {
   Modal,
   NoticeBanner,
   SectionHeader,
+  SortableTh,
   StatusLabel,
   exportToCsv,
 } from './shared';
@@ -123,6 +124,8 @@ export function StudentsModule({
   const [gradeFilter, setGradeFilter] = useState('');
   const [sectionFilter, setSectionFilter] = useState('');
   const [paymentFilter, setPaymentFilter] = useState('');
+  const [sortKey, setSortKey] = useState<'studentCode' | 'fullName' | 'totalFeeCents' | 'paidFeeCents' | 'balanceCents'>('studentCode');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const [page, setPage] = useState(1);
   const pageSize = 10;
 
@@ -305,16 +308,50 @@ export function StudentsModule({
     }
   };
 
-  const filteredStudents = students.filter((s) => {
-    if (gradeFilter && String(s.gradeId) !== gradeFilter) return false;
-    if (sectionFilter && String(s.sectionId) !== sectionFilter) return false;
-    if (paymentFilter && s.paymentStatus !== paymentFilter) return false;
-    if (search) {
-      const q = search.toLowerCase();
-      if (!`${s.studentCode} ${s.fullName} ${s.parentName} ${s.parentPhone}`.toLowerCase().includes(q)) return false;
+  const paymentCounts = useMemo(() => {
+    const counts = { ALL: students.length, PAID: 0, PARTIALLY_PAID: 0, UNPAID: 0, OVERDUE: 0 };
+    for (const s of students) {
+      if (s.paymentStatus === 'PAID') counts.PAID += 1;
+      else if (s.paymentStatus === 'PARTIALLY_PAID') counts.PARTIALLY_PAID += 1;
+      else if (s.paymentStatus === 'UNPAID') counts.UNPAID += 1;
+      else if (s.paymentStatus === 'OVERDUE') counts.OVERDUE += 1;
     }
-    return true;
-  });
+    return counts;
+  }, [students]);
+
+  const filteredStudents = useMemo(() => {
+    const filtered = students.filter((s) => {
+      if (gradeFilter && String(s.gradeId) !== gradeFilter) return false;
+      if (sectionFilter && String(s.sectionId) !== sectionFilter) return false;
+      if (paymentFilter && s.paymentStatus !== paymentFilter) return false;
+      if (search) {
+        const q = search.toLowerCase();
+        if (!`${s.studentCode} ${s.fullName} ${s.parentName} ${s.parentPhone}`.toLowerCase().includes(q)) return false;
+      }
+      return true;
+    });
+
+    return [...filtered].sort((a, b) => {
+      const av = a[sortKey];
+      const bv = b[sortKey];
+      let cmp = 0;
+      if (typeof av === 'number' && typeof bv === 'number') {
+        cmp = av - bv;
+      } else {
+        cmp = String(av).localeCompare(String(bv));
+      }
+      return sortDir === 'asc' ? cmp : -cmp;
+    });
+  }, [students, gradeFilter, sectionFilter, paymentFilter, search, sortKey, sortDir]);
+
+  const toggleSort = (key: typeof sortKey) => {
+    if (sortKey === key) {
+      setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortKey(key);
+      setSortDir('asc');
+    }
+  };
 
   const totalPages = Math.max(1, Math.ceil(filteredStudents.length / pageSize));
   const pagedStudents = filteredStudents.slice((page - 1) * pageSize, page * pageSize);
@@ -528,7 +565,35 @@ export function StudentsModule({
             }
           />
 
-          {/* Search & Filter Toolbar */}
+          {/* Segmented 1-Click Status Tabs + Search & Filter Toolbar */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex items-center gap-1 p-1 bg-[#F1F6FF] border border-[#DCEBFF] rounded-lg flex-wrap">
+              {[
+                { key: '', label: `All (${paymentCounts.ALL})` },
+                { key: 'PAID', label: `Paid (${paymentCounts.PAID})` },
+                { key: 'PARTIALLY_PAID', label: `Partial (${paymentCounts.PARTIALLY_PAID})` },
+                { key: 'UNPAID', label: `Unpaid (${paymentCounts.UNPAID})` },
+                { key: 'OVERDUE', label: `Overdue (${paymentCounts.OVERDUE})` },
+              ].map((tab) => (
+                <button
+                  key={tab.key || 'ALL'}
+                  type="button"
+                  onClick={() => {
+                    setPaymentFilter(tab.key);
+                    setPage(1);
+                  }}
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all whitespace-nowrap cursor-pointer ${
+                    paymentFilter === tab.key
+                      ? 'bg-[#0066FF] text-white shadow-[0_1px_6px_rgba(0,102,255,0.28)]'
+                      : 'text-slate-600 hover:text-[#0052CC]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div className="erp-card p-3 flex flex-wrap items-center gap-3">
             <div className="relative flex-1 min-w-[240px]">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -578,19 +643,20 @@ export function StudentsModule({
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr>
-                  <th className="erp-th">Student ID</th>
-                  <th className="erp-th">Student Name</th>
+                  <SortableTh label="Student ID" active={sortKey === 'studentCode'} direction={sortDir} onClick={() => toggleSort('studentCode')} />
+                  <SortableTh label="Student Name" active={sortKey === 'fullName'} direction={sortDir} onClick={() => toggleSort('fullName')} />
                   <th className="erp-th">Parent / Guardian</th>
-                  <th className="erp-th text-right">Total Fee</th>
-                  <th className="erp-th text-right">Paid</th>
-                  <th className="erp-th text-right">Balance</th>
+                  <SortableTh label="Total Fee" align="right" active={sortKey === 'totalFeeCents'} direction={sortDir} onClick={() => toggleSort('totalFeeCents')} />
+                  <SortableTh label="Paid" align="right" active={sortKey === 'paidFeeCents'} direction={sortDir} onClick={() => toggleSort('paidFeeCents')} />
+                  <SortableTh label="Balance" align="right" active={sortKey === 'balanceCents'} direction={sortDir} onClick={() => toggleSort('balanceCents')} />
                   <th className="erp-th">Status</th>
+                  <th className="erp-th text-right">Quick Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {pagedStudents.length === 0 ? (
                   <tr>
-                    <td colSpan={7}>
+                    <td colSpan={8}>
                       <EmptyState
                         title="No matching students"
                         description="Adjust your search query or grade/status filters to locate a student record."
@@ -635,6 +701,23 @@ export function StudentsModule({
                       </td>
                       <td className="erp-td">
                         <StatusLabel status={st.paymentStatus} />
+                      </td>
+                      <td className="erp-td text-right whitespace-nowrap">
+                        {st.balanceCents > 0 ? (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onPayForStudent(st.studentCode);
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#0052CC] bg-[#EEF5FF] border border-[#BFDBFE] rounded-md hover:bg-[#DCEBFF] cursor-pointer"
+                          >
+                            <CreditCard className="w-3 h-3" />
+                            <span>Pay</span>
+                          </button>
+                        ) : (
+                          <span className="text-xs text-slate-400">Dossier</span>
+                        )}
                       </td>
                     </tr>
                   ))
