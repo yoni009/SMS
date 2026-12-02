@@ -165,17 +165,22 @@ export function FinanceModule({
 
   useEffect(() => {
     loadFinance();
-    if ((view === 'parentPortal' || view === 'payments') && !lookupData) {
-      handleLookup(initialStudentCode || lookupCode);
-    }
   }, [view]);
 
   useEffect(() => {
     if (initialStudentCode) {
       setLookupCode(initialStudentCode);
-      handleLookup(initialStudentCode);
     }
   }, [initialStudentCode]);
+
+  useEffect(() => {
+    if (view === 'parentPortal' || view === 'payments') {
+      const targetCode = (initialStudentCode || lookupCode).trim();
+      if (targetCode && lookupData?.student.studentCode !== targetCode) {
+        handleLookup(targetCode);
+      }
+    }
+  }, [view, initialStudentCode]);
 
   const handleLookup = async (codeOverride?: string) => {
     const code = (codeOverride ?? lookupCode).trim();

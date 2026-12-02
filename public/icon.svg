@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="addiscore-bg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0066FF" />
+      <stop offset="100%" stop-color="#00B4FF" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#addiscore-bg)" />
+  <path d="M256 88L401.5 172V340L256 424L110.5 340V172L256 88Z" stroke="#FFFFFF" stroke-width="32" stroke-linejoin="round" fill="rgba(255,255,255,0.08)" />
+  <path d="M256 256L401.5 172M256 256V424M256 256L110.5 172" stroke="#D0E7FF" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="256" cy="256" r="24" fill="#FFFFFF" />
+</svg>

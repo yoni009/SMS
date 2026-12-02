@@ -2,5 +2,7 @@
   "name": "AddisCore School ERP",
   "description": "Enterprise School Management & ERP Platform tailored for Ethiopian schools and international institutions.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

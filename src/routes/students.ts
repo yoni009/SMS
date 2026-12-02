@@ -19,8 +19,8 @@ import {
   subjects,
   studentAttendance,
 } from '../db/schema.ts';
+import type { AuthRequest } from '../middleware/auth.ts';
 import {
-  AuthRequest,
   requireAuth,
   requireRoles,
   requireSchool,

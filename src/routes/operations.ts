@@ -28,16 +28,16 @@ import {
   notifications,
   notificationPreferences,
 } from '../db/schema.ts';
+import type { AuthRequest } from '../middleware/auth.ts';
 import {
-  AuthRequest,
   requireAuth,
   requireRoles,
   requireSchool,
   recordAuditLog,
 } from '../middleware/auth.ts';
+import type { TaxBracket } from '../lib/accounting.ts';
 import {
   DEFAULT_ETHIOPIAN_TAX_BRACKETS,
-  TaxBracket,
   calculateIncomeTaxCents,
   ensureSchoolChartOfAccounts,
   postDoubleEntryJournal,

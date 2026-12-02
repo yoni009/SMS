@@ -16,17 +16,17 @@ import {
   academicYears,
   notifications,
 } from '../db/schema.ts';
+import type { AuthRequest } from '../middleware/auth.ts';
 import {
-  AuthRequest,
   requireAuth,
   requireRoles,
   requireSchool,
   recordAuditLog,
 } from '../middleware/auth.ts';
 import { postDoubleEntryJournal } from '../lib/accounting.ts';
+import type { ProviderCode } from '../lib/payments.ts';
 import {
   ETHIOPIAN_PAYMENT_PROVIDERS,
-  ProviderCode,
   initiateAndVerifyPayment,
   isProviderLiveConfigured,
   verifyWebhookSignature,

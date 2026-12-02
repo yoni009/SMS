@@ -39,6 +39,7 @@ import { HrPayrollModule } from './components/HrPayrollModule';
 import { InventoryExpensesAccountingModule } from './components/InventoryExpensesAccountingModule';
 import { AcademicsNotificationsSettingsModule } from './components/AcademicsNotificationsSettingsModule';
 import { CommandPalette } from './components/CommandPalette';
+import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallControls';
 
 interface MeResponse {
   user: {
@@ -369,13 +370,15 @@ export default function App() {
               </a>
             </nav>
 
-            <div className="flex items-center gap-3 shrink-0">
-              <button type="button" onClick={handleSignIn} className="erp-btn-primary">
+            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+              <PWAInstallButton variant="compact" />
+              <button type="button" onClick={handleSignIn} className="erp-btn-primary text-xs sm:text-[13px]">
                 Sign in with Google
               </button>
             </div>
           </div>
         </header>
+        <OfflineIndicator />
 
         {/* Full-Width Split Hero */}
         <main id="top" className="flex-1 erp-hero-grid">
@@ -407,6 +410,7 @@ export default function App() {
                   <span>Explore Live ERP Workspace</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
+                <PWAInstallButton variant="hero" />
                 <button type="button" onClick={handleSignIn} className="erp-btn-secondary px-5 py-3 text-sm">
                   Sign in with Google
                 </button>
@@ -526,7 +530,7 @@ export default function App() {
                           {heroPreviewStudent === 'STU-2026-004'
                             ? 'Hanna Tesfaye · Grade 9'
                             : heroPreviewStudent === 'STU-2026-001'
-                              ? 'Samuel Girma · Grade 10'
+                              ? 'Abel Abebe Bikila · Grade 10'
                               : 'Bereket Alemu · Grade 8'}
                         </div>
                       </div>
@@ -536,7 +540,7 @@ export default function App() {
                           {heroPreviewStudent === 'STU-2026-004'
                             ? 'ETB 13,500.00'
                             : heroPreviewStudent === 'STU-2026-001'
-                              ? 'ETB 0.00 (PAID)'
+                              ? 'ETB 11,500.00'
                               : 'ETB 6,800.00'}
                         </div>
                       </div>
@@ -773,6 +777,14 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#F8FAFF] flex">
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-slate-900/35 backdrop-blur-[1px] lg:hidden"
+          onClick={() => setMobileMenuOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
       {/* Grouped Enterprise Sidebar */}
       <aside
         className={`no-print fixed inset-y-0 left-0 z-40 bg-white text-slate-700 flex flex-col border-r border-slate-200/90 transition-all duration-200 lg:static lg:translate-x-0 ${
@@ -861,6 +873,7 @@ export default function App() {
               <div className="text-[11px] text-slate-500 truncate">{me?.user.email}</div>
             </div>
           </div>
+          {!sidebarCollapsed && <PWAInstallButton variant="sidebar" />}
           <button
             type="button"
             onClick={handleSignOut}
@@ -875,7 +888,7 @@ export default function App() {
 
       {/* Main Content Shell */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="no-print sticky top-0 z-30 h-16 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+        <header className="no-print sticky top-0 z-20 h-14 sm:h-16 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -933,16 +946,19 @@ export default function App() {
               </select>
             )}
 
+            <PWAInstallButton variant="compact" />
+
             <button
               type="button"
               onClick={handleLocaleToggle}
-              className="erp-btn-secondary py-1.5 px-3 text-xs"
+              className="erp-btn-secondary py-1.5 px-2.5 sm:px-3 text-xs"
             >
               <Globe className="w-3.5 h-3.5 text-[#0066FF]" />
-              <span>{locale === 'en' ? 'EN / አማ' : 'አማ / EN'}</span>
+              <span className="hidden xs:inline">{locale === 'en' ? 'EN / አማ' : 'አማ / EN'}</span>
             </button>
           </div>
         </header>
+        <OfflineIndicator />
 
         {me?.school?.demoSeeded && (
           <div className="no-print px-6 lg:px-8 py-2 bg-[#F4F8FF] border-b border-[#DCEBFF] text-[11px] text-[#003D99] flex flex-wrap items-center justify-between gap-2">
@@ -974,7 +990,7 @@ export default function App() {
           </div>
         )}
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
+        <main className="flex-1 p-4 pb-20 sm:p-6 sm:pb-20 lg:p-8 lg:pb-8 max-w-[1440px] w-full mx-auto">
           {loadingMe && !me ? (
             <div className="text-xs text-slate-500 py-12 text-center">Loading institution workspace...</div>
           ) : (
@@ -1032,6 +1048,40 @@ export default function App() {
             </div>
           )}
         </main>
+
+        {/* Compact Mobile Bottom App Navigation Bar */}
+        <nav
+          aria-label="Mobile Quick Navigation"
+          className="no-print lg:hidden fixed bottom-0 inset-x-0 z-20 bg-white/95 backdrop-blur-md border-t border-slate-200/90 pb-[env(safe-area-inset-bottom)]"
+        >
+          <div className="grid grid-cols-5 h-14 items-center px-1">
+            {visibleNav.slice(0, 4).map((item) => {
+              const Icon = item.icon;
+              const active = activeNav === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => setActiveNav(item.key)}
+                  className={`flex flex-col items-center justify-center gap-0.5 py-1 rounded-lg text-[10px] font-medium transition-colors cursor-pointer ${
+                    active ? 'text-[#0066FF] font-semibold' : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  <Icon className={`w-4 h-4 ${active ? 'text-[#0066FF]' : 'text-slate-400'}`} />
+                  <span className="truncate max-w-[64px]">{t(locale, item.key)}</span>
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="flex flex-col items-center justify-center gap-0.5 py-1 rounded-lg text-[10px] font-medium text-slate-500 hover:text-[#0066FF] cursor-pointer"
+            >
+              <Menu className="w-4 h-4 text-slate-400" />
+              <span>Modules</span>
+            </button>
+          </div>
+        </nav>
       </div>
 
       <CommandPalette

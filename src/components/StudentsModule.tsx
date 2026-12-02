@@ -206,6 +206,19 @@ export function StudentsModule({
     loadAll();
   }, [view]);
 
+  useEffect(() => {
+    if (grades.length === 0) return;
+    const firstG = String(grades[0].id);
+    const firstSec = classes.find((c) => String(c.gradeId) === firstG);
+    const secVal = firstSec ? String(firstSec.id) : '';
+    setForm((f) =>
+      f.gradeId ? f : { ...f, gradeId: firstG, sectionId: f.sectionId || secVal }
+    );
+    setBulkGradeId((prev) => prev || firstG);
+    setBulkSectionId((prev) => prev || secVal);
+    setClassForm((c) => (c.gradeId ? c : { ...c, gradeId: firstG }));
+  }, [grades, classes]);
+
   const openProfile = async (id: number) => {
     try {
       const data = await apiFetch<StudentProfileData>(`/api/students/${id}`);

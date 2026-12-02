@@ -361,7 +361,7 @@ export function OverviewDashboard({
             </div>
           </div>
           <div className="h-68">
-            <ResponsiveContainer width="100%" height="100%">
+            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
               {chartMode === 'area' ? (
                 <AreaChart data={data.cashFlowTrend} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
                   <defs>
@@ -434,7 +434,7 @@ export function OverviewDashboard({
           ) : (
             <div className="space-y-4">
               <div className="relative h-44">
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                   <PieChart>
                     <Pie
                       data={data.providerBreakdown.map((p) => ({
@@ -503,7 +503,7 @@ export function OverviewDashboard({
             </button>
           </div>
           <div className="h-60">
-            <ResponsiveContainer width="100%" height="100%">
+            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
               <BarChart data={data.gradeFinance} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#EEF2F6" vertical={false} />
                 <XAxis dataKey="grade" tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
