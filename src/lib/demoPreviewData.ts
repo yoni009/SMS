@@ -188,7 +188,8 @@ export interface PreviewState {
     expenseDate: string;
     paymentStatus: string;
   }>;
-  studentAttendanceMap: Record<number, 'PRESENT' | 'ABSENT' | 'LATE'>;
+  studentAttendanceMap: Record<number, 'PRESENT' | 'ABSENT' | 'LATE' | 'EXCUSED'>;
+  studentAttendanceByDate: Record<string, Record<number, 'PRESENT' | 'ABSENT' | 'LATE' | 'EXCUSED'>>;
   notifications: Array<{
     id: number;
     title: string;
@@ -198,6 +199,64 @@ export interface PreviewState {
     recipientRole: string;
     isRead: boolean;
     createdAt: string;
+  }>;
+  subjects: Array<{ id: number; gradeId: number | null; code: string; name: string; nameAmharic: string; gradeName: string; weeklyHours: number }>;
+  timetables: Array<{ id: number; sectionId: number; subjectId: number; employeeId: number; className: string; subjectName: string; teacherName: string; dayOfWeek: string; startTime: string; endTime: string; room: string }>;
+  examinations: Array<{ id: number; name: string; examType: string; gradeId: number; gradeName: string; maxScore: number; examDate: string }>;
+  examResults: Array<{ id: number; examinationId: number; studentId: number; subjectId: number; studentCode: string; studentName: string; gradeName: string; sectionName: string; subjectName: string; examName: string; score: number; maxScore: number; letterGrade: string; remarks: string }>;
+  admissions: Array<{
+    id: number;
+    applicationNumber: string;
+    applicantName: string;
+    applicantNameAmharic: string;
+    dateOfBirth: string;
+    gender: 'MALE' | 'FEMALE';
+    appliedGradeId: number;
+    appliedGradeName: string;
+    previousSchool: string;
+    guardianName: string;
+    guardianPhone: string;
+    guardianEmail: string;
+    entranceScore: number | null;
+    documentsVerified: boolean;
+    status: string;
+    interviewDate: string;
+    notes: string;
+    enrolledStudentId: number | null;
+    createdAt: string;
+  }>;
+  homeworkAssignments: Array<{
+    id: number;
+    sectionId: number;
+    subjectId: number;
+    teacherEmployeeId: number | null;
+    className: string;
+    subjectName: string;
+    teacherName: string;
+    title: string;
+    instructions: string;
+    dueDate: string;
+    maxPoints: number;
+    status: string;
+    submissions: Array<{ id: number; assignmentId: number; studentId: number; studentCode: string; studentName: string; status: string; score: number | null; feedback: string }>;
+  }>;
+  schoolEvents: Array<{ id: number; title: string; category: string; eventDate: string; endDate: string; location: string; audience: string; description: string }>;
+  libraryBooks: Array<{ id: number; isbn: string; accessionCode: string; title: string; author: string; category: string; shelfLocation: string; totalCopies: number; availableCopies: number }>;
+  libraryLoans: Array<{ id: number; bookId: number; studentId: number; issuedDate: string; dueDate: string; returnedDate: string | null; fineCents: number; status: string }>;
+  transportRoutes: Array<{ id: number; routeCode: string; routeName: string; vehiclePlate: string; driverName: string; driverPhone: string; stopsSummary: string; capacity: number; monthlyFeeCents: number; status: string }>;
+  transportAssignments: Array<{ id: number; routeId: number; studentId: number; pickupStop: string; tripType: string; status: string }>;
+  clinicVisits: Array<{ id: number; studentId: number; visitDate: string; symptoms: string; temperatureC: string; treatmentGiven: string; disposition: string; parentNotified: boolean }>;
+  behaviorRecords: Array<{ id: number; studentId: number; recordDate: string; recordType: string; category: string; points: number; description: string; actionTaken: string; parentNotified: boolean }>;
+  purchaseOrders: Array<{
+    id: number;
+    poNumber: string;
+    supplierId: number;
+    orderDate: string;
+    expectedDate: string;
+    status: string;
+    totalCents: number;
+    notes: string;
+    items: Array<{ id: number; inventoryItemId: number | null; description: string; quantity: number; unitCostCents: number; lineTotalCents: number }>;
   }>;
 }
 
@@ -552,7 +611,8 @@ const initialState: PreviewState = {
     { id: 1, expenseNumber: 'EXP-2026-001', category: 'ELECTRICITY', vendorName: 'Ethiopian Electric Utility', description: 'Monthly 3-phase power bill', amountCents: 1450000, expenseDate: '2026-11-18', paymentStatus: 'PAID' },
     { id: 2, expenseNumber: 'EXP-2026-002', category: 'RENT', vendorName: 'Bole Education Properties', description: 'CMC campus annex lease', amountCents: 4500000, expenseDate: '2026-11-05', paymentStatus: 'PAID' },
   ],
-  studentAttendanceMap: {},
+  studentAttendanceMap: { 1: 'PRESENT', 2: 'PRESENT', 3: 'ABSENT', 4: 'PRESENT', 5: 'LATE' },
+  studentAttendanceByDate: {},
   notifications: [
     {
       id: 1,
@@ -563,6 +623,171 @@ const initialState: PreviewState = {
       recipientRole: 'ALL',
       isRead: false,
       createdAt: new Date().toISOString(),
+    },
+    {
+      id: 2,
+      title: 'Overdue Fee Invoices Require Follow-Up',
+      message: 'Lydia Hanna Mesfin (STU-2026-003) has an overdue balance of 26,500.00 ETB.',
+      channel: 'IN_APP',
+      eventType: 'OVERDUE_INVOICE',
+      recipientRole: 'ACCOUNTANT',
+      isRead: false,
+      createdAt: new Date().toISOString(),
+    },
+  ],
+  subjects: [
+    { id: 1, gradeId: 3, code: 'MATH-10', name: 'Mathematics', nameAmharic: 'ሂሳብ', gradeName: 'Grade 10', weeklyHours: 5 },
+    { id: 2, gradeId: 3, code: 'PHYS-10', name: 'Physics', nameAmharic: 'ፊዚክስ', gradeName: 'Grade 10', weeklyHours: 4 },
+    { id: 3, gradeId: 3, code: 'CHEM-10', name: 'Chemistry', nameAmharic: 'ኬሚስትሪ', gradeName: 'Grade 10', weeklyHours: 4 },
+    { id: 4, gradeId: 3, code: 'ENG-10', name: 'English Language', nameAmharic: 'እንግሊዝኛ', gradeName: 'Grade 10', weeklyHours: 5 },
+  ],
+  timetables: [
+    { id: 1, sectionId: 1, subjectId: 1, employeeId: 1, className: 'Grade 10 - Section A', subjectName: 'Mathematics', teacherName: 'Ato Dawit Tadesse', dayOfWeek: 'MON', startTime: '08:00', endTime: '08:50', room: 'B-201' },
+    { id: 2, sectionId: 1, subjectId: 2, employeeId: 1, className: 'Grade 10 - Section A', subjectName: 'Physics', teacherName: 'Ato Dawit Tadesse', dayOfWeek: 'TUE', startTime: '09:00', endTime: '09:50', room: 'Lab-1' },
+    { id: 3, sectionId: 1, subjectId: 4, employeeId: 1, className: 'Grade 10 - Section A', subjectName: 'English Language', teacherName: 'Ato Dawit Tadesse', dayOfWeek: 'WED', startTime: '10:15', endTime: '11:05', room: 'B-201' },
+  ],
+  examinations: [
+    { id: 1, name: 'Semester I Final', examType: 'FINAL', gradeId: 3, gradeName: 'Grade 10', maxScore: 100, examDate: '2026-01-22' },
+    { id: 2, name: 'Semester II Midterm', examType: 'MIDTERM', gradeId: 3, gradeName: 'Grade 10', maxScore: 100, examDate: '2026-12-22' },
+  ],
+  examResults: [
+    { id: 1, examinationId: 1, studentId: 1, subjectId: 1, studentCode: 'STU-2026-001', studentName: 'Abel Abebe Bikila', gradeName: 'Grade 10', sectionName: 'Section A', subjectName: 'Mathematics', examName: 'Semester I Final', score: 91, maxScore: 100, letterGrade: 'A+', remarks: 'Excellent analytical mastery' },
+    { id: 2, examinationId: 1, studentId: 1, subjectId: 2, studentCode: 'STU-2026-001', studentName: 'Abel Abebe Bikila', gradeName: 'Grade 10', sectionName: 'Section A', subjectName: 'Physics', examName: 'Semester I Final', score: 86, maxScore: 100, letterGrade: 'A', remarks: 'Strong lab work' },
+    { id: 3, examinationId: 1, studentId: 1, subjectId: 3, studentCode: 'STU-2026-001', studentName: 'Abel Abebe Bikila', gradeName: 'Grade 10', sectionName: 'Section A', subjectName: 'Chemistry', examName: 'Semester I Final', score: 82, maxScore: 100, letterGrade: 'B+', remarks: 'Consistent progress' },
+    { id: 4, examinationId: 1, studentId: 2, subjectId: 1, studentCode: 'STU-2026-002', studentName: 'Ruth Makeda Solomon', gradeName: 'Grade 10', sectionName: 'Section A', subjectName: 'Mathematics', examName: 'Semester I Final', score: 94, maxScore: 100, letterGrade: 'A+', remarks: 'Top in section' },
+    { id: 5, examinationId: 1, studentId: 4, subjectId: 2, studentCode: 'STU-2026-004', studentName: 'Hanna Tesfaye', gradeName: 'Grade 9', sectionName: 'Section A', subjectName: 'Physics', examName: 'Semester I Final', score: 88, maxScore: 100, letterGrade: 'A', remarks: 'Excellent understanding' },
+  ],
+  admissions: [
+    {
+      id: 1,
+      applicationNumber: 'APP-2026-001',
+      applicantName: 'Mikias Yared Tadesse',
+      applicantNameAmharic: 'ሚኪያስ ያሬድ ታደሰ',
+      dateOfBirth: '2011-05-14',
+      gender: 'MALE',
+      appliedGradeId: 2,
+      appliedGradeName: 'Grade 9',
+      previousSchool: 'St. Joseph School Addis',
+      guardianName: 'Ato Yared Tadesse',
+      guardianPhone: '+251 911 440 201',
+      guardianEmail: 'yared.t@parent.et',
+      entranceScore: 88,
+      documentsVerified: true,
+      status: 'ACCEPTED',
+      interviewDate: '2026-08-18',
+      notes: 'Strong mathematics & English assessment result.',
+      enrolledStudentId: null,
+      createdAt: new Date().toISOString(),
+    },
+    {
+      id: 2,
+      applicationNumber: 'APP-2026-002',
+      applicantName: 'Soliyana Ermias Bekele',
+      applicantNameAmharic: 'ሶሊያና ኤርሚያስ በቀለ',
+      dateOfBirth: '2010-09-21',
+      gender: 'FEMALE',
+      appliedGradeId: 3,
+      appliedGradeName: 'Grade 10',
+      previousSchool: 'Sandford International',
+      guardianName: 'W/ro Tigist Bekele',
+      guardianPhone: '+251 911 440 202',
+      guardianEmail: 'tigist.b@parent.et',
+      entranceScore: null,
+      documentsVerified: true,
+      status: 'TEST_SCHEDULED',
+      interviewDate: '2026-12-18',
+      notes: 'Transcripts verified; entrance placement scheduled.',
+      enrolledStudentId: null,
+      createdAt: new Date().toISOString(),
+    },
+    {
+      id: 3,
+      applicationNumber: 'APP-2026-003',
+      applicantName: 'Robel Getachew Haile',
+      applicantNameAmharic: 'ሮቤል ጌታቸው ኃይሌ',
+      dateOfBirth: '2012-03-04',
+      gender: 'MALE',
+      appliedGradeId: 1,
+      appliedGradeName: 'Grade 8',
+      previousSchool: 'Gibson Youth Academy',
+      guardianName: 'Ato Getachew Haile',
+      guardianPhone: '+251 911 440 203',
+      guardianEmail: '',
+      entranceScore: null,
+      documentsVerified: false,
+      status: 'INQUIRY',
+      interviewDate: '',
+      notes: 'Awaiting birth certificate & Grade 7 transcript.',
+      enrolledStudentId: null,
+      createdAt: new Date().toISOString(),
+    },
+  ],
+  homeworkAssignments: [
+    {
+      id: 1,
+      sectionId: 1,
+      subjectId: 1,
+      teacherEmployeeId: 1,
+      className: 'Grade 10 - Section A',
+      subjectName: 'Mathematics',
+      teacherName: 'Ato Dawit Tadesse',
+      title: 'Quadratic Equations & Parabola Problem Set #4',
+      instructions: 'Complete exercises 1-15 in Chapter 4 and show full algebraic steps.',
+      dueDate: '2026-12-12',
+      maxPoints: 20,
+      status: 'PUBLISHED',
+      submissions: [
+        { id: 1, assignmentId: 1, studentId: 1, studentCode: 'STU-2026-001', studentName: 'Abel Abebe Bikila', status: 'GRADED', score: 18, feedback: 'Clear methodology.' },
+        { id: 2, assignmentId: 1, studentId: 2, studentCode: 'STU-2026-002', studentName: 'Ruth Makeda Solomon', status: 'SUBMITTED', score: null, feedback: '' },
+        { id: 3, assignmentId: 1, studentId: 3, studentCode: 'STU-2026-003', studentName: 'Lydia Hanna Mesfin', status: 'PENDING', score: null, feedback: '' },
+      ],
+    },
+  ],
+  schoolEvents: [
+    { id: 1, title: 'Semester I Parent-Teacher Academic Review', category: 'MEETING', eventDate: '2026-12-14', endDate: '2026-12-14', location: 'Bole Main Auditorium', audience: 'PARENTS', description: 'Review mid-year academic performance and attendance.' },
+    { id: 2, title: 'Semester II Midterm Examinations', category: 'EXAM', eventDate: '2026-12-22', endDate: '2026-12-26', location: 'All Exam Halls', audience: 'STUDENTS', description: 'Official midterm assessment week for Grades 8-12.' },
+    { id: 3, title: 'Ethiopian Christmas (Genna) Holiday', category: 'HOLIDAY', eventDate: '2027-01-07', endDate: '2027-01-07', location: 'All Campuses', audience: 'ALL', description: 'Campus closed for public holiday.' },
+  ],
+  libraryBooks: [
+    { id: 1, isbn: '978-0-13-409341-3', accessionCode: 'LIB-0001', title: 'Campbell Biology (12th Edition)', author: 'Lisa A. Urry', category: 'SCIENCE', shelfLocation: 'Sci-B2', totalCopies: 6, availableCopies: 5 },
+    { id: 2, isbn: '978-99944-0-124-0', accessionCode: 'LIB-0002', title: 'Fikir Eske Mekabir (Amharic Classic)', author: 'Haddis Alemayehu', category: 'AMHARIC', shelfLocation: 'Lit-A1', totalCopies: 10, availableCopies: 9 },
+    { id: 3, isbn: '978-0-321-98238-4', accessionCode: 'LIB-0003', title: 'University Physics with Modern Physics', author: 'Hugh D. Young', category: 'SCIENCE', shelfLocation: 'Sci-A4', totalCopies: 8, availableCopies: 8 },
+  ],
+  libraryLoans: [
+    { id: 1, bookId: 1, studentId: 1, issuedDate: '2026-11-10', dueDate: '2026-11-24', returnedDate: null, fineCents: 0, status: 'ISSUED' },
+    { id: 2, bookId: 2, studentId: 3, issuedDate: '2026-11-29', dueDate: '2026-12-28', returnedDate: null, fineCents: 0, status: 'ISSUED' },
+  ],
+  transportRoutes: [
+    { id: 1, routeCode: 'BUS-01', routeName: 'Bole Medhanialem -> Atlas -> Campus', vehiclePlate: 'AA-3-44821', driverName: 'Ato Girma Teshome', driverPhone: '+251 911 301 401', stopsSummary: 'Bole Brass, Medhanialem, Atlas Junction, Main Gate', capacity: 32, monthlyFeeCents: 220000, status: 'ACTIVE' },
+    { id: 2, routeCode: 'BUS-02', routeName: 'CMC -> Ayat -> Hayat -> Campus', vehiclePlate: 'AA-3-51209', driverName: 'Ato Dereje Abebe', driverPhone: '+251 911 301 402', stopsSummary: 'Ayat Zone 2, CMC Michael, Salite Mihret, Main Gate', capacity: 35, monthlyFeeCents: 250000, status: 'ACTIVE' },
+  ],
+  transportAssignments: [
+    { id: 1, routeId: 1, studentId: 1, pickupStop: 'Atlas Junction', tripType: 'ROUND_TRIP', status: 'ACTIVE' },
+    { id: 2, routeId: 1, studentId: 2, pickupStop: 'Bole Medhanialem', tripType: 'ROUND_TRIP', status: 'ACTIVE' },
+    { id: 3, routeId: 2, studentId: 4, pickupStop: 'CMC Michael', tripType: 'ROUND_TRIP', status: 'ACTIVE' },
+  ],
+  clinicVisits: [
+    { id: 1, studentId: 3, visitDate: new Date().toISOString().slice(0, 10), symptoms: 'Mild tension headache after PE', temperatureC: '36.7', treatmentGiven: 'Hydration & 30-minute infirmary rest', disposition: 'RETURNED_TO_CLASS', parentNotified: false },
+    { id: 2, studentId: 5, visitDate: '2026-11-29', symptoms: 'Seasonal flu symptoms & mild fever', temperatureC: '38.1', treatmentGiven: 'Paracetamol 500mg & parent pickup', disposition: 'SENT_HOME', parentNotified: true },
+  ],
+  behaviorRecords: [
+    { id: 1, studentId: 2, recordDate: new Date().toISOString().slice(0, 10), recordType: 'MERIT', category: 'ACADEMIC_HONOR', points: 10, description: '1st Place in National Science Olympiad Regional Qualifier', actionTaken: 'Certificate awarded at morning assembly', parentNotified: true },
+    { id: 2, studentId: 3, recordDate: '2026-11-25', recordType: 'WARNING', category: 'ATTENDANCE', points: -2, description: 'Repeated tardiness to first-period Physics class', actionTaken: 'Counselor warning & guardian SMS notice', parentNotified: true },
+  ],
+  purchaseOrders: [
+    {
+      id: 1,
+      poNumber: 'PO-2026-0001',
+      supplierId: 1,
+      orderDate: '2026-11-24',
+      expectedDate: '2026-12-08',
+      status: 'APPROVED',
+      totalCents: 2290000,
+      notes: 'Replenish low-stock exercise books & whiteboard markers',
+      items: [
+        { id: 1, inventoryItemId: 2, description: 'Exercise Books (50-Pack)', quantity: 10, unitCostCents: 145000, lineTotalCents: 1450000 },
+        { id: 2, inventoryItemId: 3, description: 'Whiteboard Markers (Box of 12)', quantity: 20, unitCostCents: 42000, lineTotalCents: 840000 },
+      ],
     },
   ],
 };
@@ -595,7 +820,9 @@ function computeEthTaxCents(taxableCents: number): number {
 export function handleDemoPreviewApi<T>(path: string, options: RequestInit = {}): T {
   const method = (options.method || 'GET').toUpperCase();
   const body = options.body ? JSON.parse(String(options.body)) : {};
-  const cleanPath = path.split('?')[0];
+  const [cleanPath, queryString = ''] = path.split('?');
+  const query = new URLSearchParams(queryString);
+  const todayStr = new Date().toISOString().slice(0, 10);
 
   if (cleanPath === '/api/overview') {
     const totalIncomeCents = state.payments.filter((p) => p.status === 'VERIFIED').reduce((a, b) => a + b.amountCents, 0);
@@ -669,6 +896,13 @@ export function handleDemoPreviewApi<T>(path: string, options: RequestInit = {})
       ],
       lowStockCount: state.inventoryItems.filter((i) => i.quantityAvailable <= i.minStockLevel).length,
       overdueInvoiceCount: state.invoices.filter((i) => i.status === 'OVERDUE').length,
+      campusMetrics: {
+        pendingAdmissions: state.admissions.filter((a) => !['ENROLLED', 'REJECTED'].includes(a.status)).length,
+        activeLibraryLoans: state.libraryLoans.filter((l) => l.status !== 'RETURNED').length,
+        transportRiders: state.transportAssignments.filter((t) => t.status === 'ACTIVE').length,
+        clinicVisitsToday: state.clinicVisits.filter((c) => c.visitDate === todayStr).length,
+        openPurchaseOrders: state.purchaseOrders.filter((po) => po.status === 'DRAFT' || po.status === 'APPROVED').length,
+      },
     } as T;
   }
 
@@ -771,16 +1005,39 @@ export function handleDemoPreviewApi<T>(path: string, options: RequestInit = {})
     return { importedCount, skipped } as T;
   }
 
+  if (cleanPath === '/api/students/promote' && method === 'POST') {
+    const ids: number[] = Array.isArray(body.studentIds) ? body.studentIds.map(Number) : [];
+    let updatedCount = 0;
+    for (const st of state.students) {
+      if (!ids.includes(st.id)) continue;
+      if (body.targetAction === 'GRADUATE') {
+        st.status = 'GRADUATED';
+      } else if (body.targetGradeId && body.targetSectionId) {
+        st.gradeId = Number(body.targetGradeId);
+        st.sectionId = Number(body.targetSectionId);
+        st.gradeName = GRADE_NAMES[st.gradeId] || st.gradeName;
+        const cls = state.classes.find((c) => c.id === st.sectionId);
+        if (cls) st.sectionName = cls.name;
+        st.status = 'ACTIVE';
+      }
+      updatedCount += 1;
+    }
+    return { ok: true, updatedCount } as T;
+  }
+
   if (cleanPath.startsWith('/api/students/') && method === 'GET') {
     const id = Number(cleanPath.split('/').pop());
     const st = state.students.find((s) => s.id === id) || state.students[0];
+    const stResults = state.examResults.filter((r) => r.studentId === st.id);
+    const todayAtt = state.studentAttendanceMap[st.id] || 'PRESENT';
     return {
       student: st,
       parents: [{ id: 1, fullName: st.parentName, phone: st.parentPhone, email: '', occupation: 'Guardian', relationshipType: 'PARENT' }],
       invoices: state.invoices.filter((i) => i.studentId === st.id),
       payments: state.payments.filter((p) => p.studentId === st.id),
-      results: [
-        { id: 1, examName: 'Semester I Final', subjectName: 'Mathematics', score: 91, maxScore: 100, letterGrade: 'A+' },
+      results: stResults,
+      attendance: [
+        { id: 1, attendanceDate: todayStr, status: todayAtt, notes: todayAtt === 'ABSENT' ? 'Parent notified' : '' },
       ],
     } as T;
   }
@@ -988,8 +1245,42 @@ export function handleDemoPreviewApi<T>(path: string, options: RequestInit = {})
     return { ok: true } as T;
   }
 
-  if (cleanPath === '/api/invoices') {
+  if (cleanPath === '/api/invoices' && method === 'GET') {
     return { invoices: state.invoices } as T;
+  }
+
+  if (cleanPath === '/api/invoices' && method === 'POST') {
+    const st = state.students.find((s) => s.id === Number(body.studentId));
+    if (!st) throw new Error('Student not found.');
+    const items = Array.isArray(body.items) ? body.items : [];
+    const subtotalCents = items.reduce((s: number, it: { amountEtb: number }) => s + Math.round(Number(it.amountEtb) * 100), 0);
+    const discountCents = Math.min(subtotalCents, Math.round(Number(body.discountEtb || 0) * 100));
+    const totalCents = subtotalCents - discountCents;
+    const inv = {
+      id: state.invoices.length + 1,
+      invoiceNumber: `INV-2026-${String(state.invoices.length + 1).padStart(4, '0')}`,
+      studentId: st.id,
+      studentCode: st.studentCode,
+      studentName: st.fullName,
+      gradeName: st.gradeName,
+      title: body.title || 'Tuition & Campus Invoice',
+      dueDate: body.dueDate || '2026-12-30',
+      totalCents,
+      paidCents: 0,
+      balanceCents: totalCents,
+      status: totalCents === 0 ? 'WAIVED' : 'UNPAID',
+      items: items.map((it: { description: string; category?: string; amountEtb: number }, idx: number) => ({
+        id: Date.now() + idx,
+        description: it.description,
+        category: it.category || 'OTHER',
+        amountCents: Math.round(Number(it.amountEtb) * 100),
+      })),
+    };
+    state.invoices.unshift(inv);
+    st.totalFeeCents += totalCents;
+    st.balanceCents += totalCents;
+    st.paymentStatus = st.balanceCents === 0 ? 'PAID' : st.paidFeeCents > 0 ? 'PARTIALLY_PAID' : 'UNPAID';
+    return { invoice: inv } as T;
   }
 
   if (cleanPath === '/api/fee-structures' && method === 'GET') {
@@ -1082,6 +1373,22 @@ export function handleDemoPreviewApi<T>(path: string, options: RequestInit = {})
       });
     }
     return { ok: true } as T;
+  }
+
+  if (cleanPath === '/api/leave-requests' && method === 'POST') {
+    const emp = state.employees.find((e) => e.id === Number(body.employeeId));
+    const created = {
+      id: state.leaveRequests.length + 1,
+      employeeName: emp?.fullName || 'Staff Member',
+      leaveType: body.leaveType || 'ANNUAL',
+      startDate: body.startDate || todayStr,
+      endDate: body.endDate || todayStr,
+      daysCount: Number(body.daysCount) || 1,
+      reason: body.reason || 'Personal request',
+      status: 'PENDING',
+    };
+    state.leaveRequests.unshift(created);
+    return { leaveRequest: created } as T;
   }
 
   if (cleanPath.startsWith('/api/leave-requests/') && method === 'PATCH') {
@@ -1226,6 +1533,26 @@ export function handleDemoPreviewApi<T>(path: string, options: RequestInit = {})
     return { supplier: sup } as T;
   }
 
+  if (cleanPath.startsWith('/api/suppliers/') && cleanPath.endsWith('/pay') && method === 'POST') {
+    const id = Number(cleanPath.split('/')[3]);
+    const sup = state.suppliers.find((s) => s.id === id);
+    if (sup) {
+      const payCents = Math.min(sup.balanceOwedCents, Math.round(Number(body.amountEtb || 0) * 100));
+      sup.balanceOwedCents = Math.max(0, sup.balanceOwedCents - payCents);
+      state.expenses.unshift({
+        id: state.expenses.length + 1,
+        expenseNumber: `PAY-VND-${state.expenses.length + 1}`,
+        category: 'SUPPLIES',
+        vendorName: sup.name,
+        description: `Vendor payable settlement (${body.reference || 'CBE Transfer'})`,
+        amountCents: payCents,
+        expenseDate: todayStr,
+        paymentStatus: 'PAID',
+      });
+    }
+    return { supplier: sup } as T;
+  }
+
   if (cleanPath === '/api/expenses' && method === 'GET') {
     return { expenses: state.expenses, budgets: [] } as T;
   }
@@ -1238,7 +1565,7 @@ export function handleDemoPreviewApi<T>(path: string, options: RequestInit = {})
       vendorName: body.vendorName,
       description: body.description,
       amountCents: Math.round(Number(body.amountEtb) * 100),
-      expenseDate: body.expenseDate || new Date().toISOString().slice(0, 10),
+      expenseDate: body.expenseDate || todayStr,
       paymentStatus: body.paymentStatus || 'PAID',
     };
     state.expenses.unshift(exp);
@@ -1274,34 +1601,151 @@ export function handleDemoPreviewApi<T>(path: string, options: RequestInit = {})
   }
 
   if (cleanPath === '/api/academics/overview') {
+    const attendanceSummaryByCode: Record<string, { present: number; absent: number; late: number; total: number }> = {};
+    for (const s of state.students) {
+      const att = state.studentAttendanceMap[s.id] || 'PRESENT';
+      attendanceSummaryByCode[s.studentCode] = {
+        present: att === 'PRESENT' ? 18 : 17,
+        absent: att === 'ABSENT' ? 2 : 0,
+        late: att === 'LATE' ? 1 : 0,
+        total: 19,
+      };
+    }
     return {
-      subjects: [{ id: 1, code: 'MATH-10', name: 'Mathematics', nameAmharic: 'ሂሳብ', gradeName: 'Grade 10', weeklyHours: 5 }],
-      timetables: [{ id: 1, className: 'Grade 10 - Section A', subjectName: 'Mathematics', teacherName: 'Ato Dawit Tadesse', dayOfWeek: 'MON', startTime: '08:00', endTime: '08:50', room: 'B-201' }],
-      examinations: [{ id: 1, name: 'Semester I Final', examType: 'FINAL', gradeName: 'Grade 10', maxScore: 100, examDate: '2026-01-22' }],
-      results: [
-        { id: 1, studentCode: 'STU-2026-001', studentName: 'Abel Abebe Bikila', subjectName: 'Mathematics', examName: 'Semester I Final', score: 91, maxScore: 100, letterGrade: 'A+' },
-        { id: 2, studentCode: 'STU-2026-004', studentName: 'Hanna Tesfaye', subjectName: 'Physics', examName: 'Semester I Final', score: 88, maxScore: 100, letterGrade: 'A' },
+      subjects: state.subjects,
+      grades: [
+        { id: 1, name: 'Grade 8', levelOrder: 8 },
+        { id: 2, name: 'Grade 9', levelOrder: 9 },
+        { id: 3, name: 'Grade 10', levelOrder: 10 },
       ],
+      sections: state.classes.map((c) => ({ id: c.id, gradeId: c.gradeId, name: c.name, displayName: c.displayName })),
+      teachers: state.employees.filter((e) => e.isTeacher).map((e) => ({ id: e.id, fullName: e.fullName, department: e.department })),
+      students: state.students.filter((s) => s.status === 'ACTIVE').map((s) => ({
+        id: s.id,
+        studentCode: s.studentCode,
+        fullName: s.fullName,
+        gradeId: s.gradeId,
+        sectionId: s.sectionId,
+        gradeName: s.gradeName,
+        sectionName: s.sectionName,
+      })),
+      timetables: state.timetables,
+      examinations: state.examinations,
+      results: state.examResults,
+      attendanceSummaryByCode,
     } as T;
   }
 
+  if (cleanPath === '/api/academics/subjects' && method === 'POST') {
+    const created = {
+      id: state.subjects.length + 1,
+      gradeId: body.gradeId ? Number(body.gradeId) : null,
+      code: String(body.code || 'SUBJ').toUpperCase(),
+      name: body.name,
+      nameAmharic: body.nameAmharic || '',
+      gradeName: body.gradeId ? GRADE_NAMES[Number(body.gradeId)] || 'Grade' : 'All',
+      weeklyHours: Number(body.weeklyHours) || 4,
+    };
+    state.subjects.push(created);
+    return { subject: created } as T;
+  }
+
+  if (cleanPath === '/api/academics/timetables' && method === 'POST') {
+    const sec = state.classes.find((c) => c.id === Number(body.sectionId));
+    const sub = state.subjects.find((s) => s.id === Number(body.subjectId));
+    const emp = state.employees.find((e) => e.id === Number(body.employeeId));
+    const created = {
+      id: state.timetables.length + 1,
+      sectionId: Number(body.sectionId),
+      subjectId: Number(body.subjectId),
+      employeeId: Number(body.employeeId),
+      className: sec?.displayName || 'Grade 10 - Section A',
+      subjectName: sub?.name || 'Subject',
+      teacherName: emp?.fullName || 'Teacher',
+      dayOfWeek: body.dayOfWeek || 'MON',
+      startTime: body.startTime || '08:00',
+      endTime: body.endTime || '08:50',
+      room: body.room || 'Room 101',
+    };
+    state.timetables.push(created);
+    return { timetable: created } as T;
+  }
+
+  if (cleanPath === '/api/academics/examinations' && method === 'POST') {
+    const created = {
+      id: state.examinations.length + 1,
+      name: body.name,
+      examType: body.examType || 'FINAL',
+      gradeId: Number(body.gradeId) || 3,
+      gradeName: GRADE_NAMES[Number(body.gradeId)] || 'Grade 10',
+      maxScore: Number(body.maxScore) || 100,
+      examDate: body.examDate || todayStr,
+    };
+    state.examinations.push(created);
+    return { examination: created } as T;
+  }
+
+  if (cleanPath === '/api/academics/results' && method === 'POST') {
+    const score = Number(body.score) || 0;
+    const letterGrade =
+      score >= 90 ? 'A+' : score >= 85 ? 'A' : score >= 80 ? 'B+' : score >= 75 ? 'B' : score >= 65 ? 'C' : score >= 50 ? 'D' : 'F';
+    const st = state.students.find((s) => s.id === Number(body.studentId));
+    const sub = state.subjects.find((s) => s.id === Number(body.subjectId));
+    const ex = state.examinations.find((e) => e.id === Number(body.examinationId));
+    const existing = state.examResults.find(
+      (r) => r.examinationId === Number(body.examinationId) && r.studentId === Number(body.studentId) && r.subjectId === Number(body.subjectId)
+    );
+    if (existing) {
+      existing.score = score;
+      existing.letterGrade = letterGrade;
+      existing.remarks = body.remarks || '';
+      return { result: existing } as T;
+    }
+    const created = {
+      id: state.examResults.length + 1,
+      examinationId: Number(body.examinationId),
+      studentId: Number(body.studentId),
+      subjectId: Number(body.subjectId),
+      studentCode: st?.studentCode || '',
+      studentName: st?.fullName || '',
+      gradeName: st?.gradeName || '',
+      sectionName: st?.sectionName || '',
+      subjectName: sub?.name || '',
+      examName: ex?.name || '',
+      score,
+      maxScore: 100,
+      letterGrade,
+      remarks: body.remarks || '',
+    };
+    state.examResults.push(created);
+    return { result: created } as T;
+  }
+
   if (cleanPath === '/api/student-attendance' && method === 'GET') {
+    const reqDate = query.get('date') || todayStr;
+    const dateMap = reqDate === todayStr ? state.studentAttendanceMap : (state.studentAttendanceByDate[reqDate] || {});
     return {
-      date: new Date().toISOString().slice(0, 10),
+      date: reqDate,
       records: state.students.map((s) => ({
         studentId: s.id,
         studentCode: s.studentCode,
         fullName: s.fullName,
         className: `${s.gradeName} - ${s.sectionName}`,
         sectionId: s.sectionId,
-        status: state.studentAttendanceMap[s.id] || 'PRESENT',
+        status: dateMap[s.id] || (reqDate === todayStr ? 'PRESENT' : 'UNMARKED'),
       })),
     } as T;
   }
 
   if (cleanPath === '/api/student-attendance' && method === 'POST') {
+    const reqDate = body.attendanceDate || todayStr;
     if (body.studentId && body.status) {
-      state.studentAttendanceMap[Number(body.studentId)] = body.status;
+      if (reqDate === todayStr) {
+        state.studentAttendanceMap[Number(body.studentId)] = body.status;
+      } else {
+        if (!state.studentAttendanceByDate[reqDate]) state.studentAttendanceByDate[reqDate] = {};
+        state.studentAttendanceByDate[reqDate][Number(body.studentId)] = body.status;
+      }
     }
     return { ok: true } as T;
   }
@@ -1322,6 +1766,493 @@ export function handleDemoPreviewApi<T>(path: string, options: RequestInit = {})
       createdAt: new Date().toISOString(),
     });
     return { ok: true } as T;
+  }
+
+  if (cleanPath.startsWith('/api/notifications/') && cleanPath.endsWith('/read') && method === 'PATCH') {
+    const id = Number(cleanPath.split('/')[3]);
+    const n = state.notifications.find((item) => item.id === id);
+    if (n) n.isRead = true;
+    return { ok: true } as T;
+  }
+
+  // Admissions Pipeline
+  if (cleanPath === '/api/admissions' && method === 'GET') {
+    return { admissions: state.admissions } as T;
+  }
+
+  if (cleanPath === '/api/admissions' && method === 'POST') {
+    const nextId = state.admissions.length + 1;
+    const gradeId = Number(body.appliedGradeId) || 2;
+    const created = {
+      id: nextId,
+      applicationNumber: `APP-2026-${String(nextId).padStart(3, '0')}`,
+      applicantName: body.applicantName,
+      applicantNameAmharic: body.applicantNameAmharic || '',
+      dateOfBirth: body.dateOfBirth || '2011-01-01',
+      gender: (body.gender || 'MALE') as 'MALE' | 'FEMALE',
+      appliedGradeId: gradeId,
+      appliedGradeName: GRADE_NAMES[gradeId] || 'Grade 10',
+      previousSchool: body.previousSchool || '',
+      guardianName: body.guardianName,
+      guardianPhone: body.guardianPhone,
+      guardianEmail: body.guardianEmail || '',
+      entranceScore: null,
+      documentsVerified: false,
+      status: body.interviewDate ? 'TEST_SCHEDULED' : 'INQUIRY',
+      interviewDate: body.interviewDate || '',
+      notes: body.notes || '',
+      enrolledStudentId: null,
+      createdAt: new Date().toISOString(),
+    };
+    state.admissions.unshift(created);
+    return { admission: created } as T;
+  }
+
+  if (cleanPath.startsWith('/api/admissions/') && cleanPath.endsWith('/enroll') && method === 'POST') {
+    const id = Number(cleanPath.split('/')[3]);
+    const app = state.admissions.find((a) => a.id === id);
+    if (!app) throw new Error('Application not found.');
+    const sec = state.classes.find((c) => c.id === Number(body.sectionId)) || state.classes[0];
+    const nextId = state.students.length ? Math.max(...state.students.map((s) => s.id)) + 1 : 1;
+    const studentCode = `STU-2026-${String(nextId + 10).padStart(3, '0')}`;
+    const scholarship = Number(body.scholarshipPercent) || 0;
+    const subtotalCents = 2650000;
+    const totalCents = subtotalCents - Math.round((subtotalCents * scholarship) / 100);
+    const createdStudent = {
+      id: nextId,
+      studentCode,
+      fullName: app.applicantName,
+      fullNameAmharic: app.applicantNameAmharic,
+      dateOfBirth: app.dateOfBirth,
+      gender: app.gender,
+      gradeId: sec.gradeId,
+      sectionId: sec.id,
+      gradeName: GRADE_NAMES[sec.gradeId] || 'Grade 10',
+      sectionName: sec.name,
+      parentName: app.guardianName,
+      parentPhone: app.guardianPhone,
+      emergencyContactName: app.guardianName,
+      emergencyContactPhone: app.guardianPhone,
+      medicalNotes: 'None',
+      enrollmentDate: todayStr,
+      status: 'ACTIVE',
+      scholarshipPercent: scholarship,
+      totalFeeCents: totalCents,
+      paidFeeCents: 0,
+      balanceCents: totalCents,
+      paymentStatus: totalCents === 0 ? 'WAIVED' : 'UNPAID',
+    };
+    state.students.push(createdStudent);
+    state.invoices.unshift({
+      id: state.invoices.length + 1,
+      invoiceNumber: `INV-2026-${String(state.invoices.length + 1).padStart(4, '0')}`,
+      studentId: createdStudent.id,
+      studentCode,
+      studentName: createdStudent.fullName,
+      gradeName: createdStudent.gradeName,
+      title: '2018 E.C. Admission Enrollment Invoice',
+      dueDate: '2026-12-30',
+      totalCents,
+      paidCents: 0,
+      balanceCents: totalCents,
+      status: totalCents === 0 ? 'WAIVED' : 'UNPAID',
+      items: [{ id: Date.now(), description: 'Annual Tuition, Reg & Exam', category: 'TUITION', amountCents: totalCents }],
+    });
+    app.status = 'ENROLLED';
+    app.enrolledStudentId = createdStudent.id;
+    return { admission: app, student: createdStudent } as T;
+  }
+
+  if (cleanPath.startsWith('/api/admissions/') && method === 'PATCH') {
+    const id = Number(cleanPath.split('/').pop());
+    const app = state.admissions.find((a) => a.id === id);
+    if (app) {
+      if (body.status !== undefined) app.status = body.status;
+      if (body.entranceScore !== undefined) app.entranceScore = body.entranceScore;
+      if (body.documentsVerified !== undefined) app.documentsVerified = Boolean(body.documentsVerified);
+      if (body.interviewDate !== undefined) app.interviewDate = body.interviewDate;
+      if (body.notes !== undefined) app.notes = body.notes;
+    }
+    return { admission: app } as T;
+  }
+
+  // Homework / LMS & Events
+  if (cleanPath === '/api/homework' && method === 'GET') {
+    return {
+      assignments: state.homeworkAssignments.map((a) => ({
+        ...a,
+        totalStudents: a.submissions.length,
+        submittedCount: a.submissions.filter((s) => s.status === 'SUBMITTED' || s.status === 'GRADED').length,
+        gradedCount: a.submissions.filter((s) => s.status === 'GRADED').length,
+      })),
+    } as T;
+  }
+
+  if (cleanPath === '/api/homework' && method === 'POST') {
+    const sec = state.classes.find((c) => c.id === Number(body.sectionId)) || state.classes[0];
+    const sub = state.subjects.find((s) => s.id === Number(body.subjectId)) || state.subjects[0];
+    const emp = state.employees.find((e) => e.id === Number(body.teacherEmployeeId));
+    const secStudents = state.students.filter((s) => s.sectionId === sec.id && s.status === 'ACTIVE');
+    const assignmentId = state.homeworkAssignments.length + 1;
+    const created = {
+      id: assignmentId,
+      sectionId: sec.id,
+      subjectId: sub.id,
+      teacherEmployeeId: emp?.id ?? null,
+      className: sec.displayName,
+      subjectName: sub.name,
+      teacherName: emp?.fullName || 'Faculty',
+      title: body.title,
+      instructions: body.instructions || '',
+      dueDate: body.dueDate || todayStr,
+      maxPoints: Number(body.maxPoints) || 20,
+      status: 'PUBLISHED',
+      submissions: secStudents.map((st, idx) => ({
+        id: Date.now() + idx,
+        assignmentId,
+        studentId: st.id,
+        studentCode: st.studentCode,
+        studentName: st.fullName,
+        status: 'PENDING',
+        score: null,
+        feedback: '',
+      })),
+    };
+    state.homeworkAssignments.unshift(created);
+    return { assignment: created } as T;
+  }
+
+  if (cleanPath.startsWith('/api/homework/submissions/') && method === 'PATCH') {
+    const subId = Number(cleanPath.split('/').pop());
+    for (const hw of state.homeworkAssignments) {
+      const sub = hw.submissions.find((s) => s.id === subId);
+      if (sub) {
+        if (body.status !== undefined) sub.status = body.status;
+        if (body.score !== undefined) sub.score = body.score;
+        if (body.feedback !== undefined) sub.feedback = body.feedback;
+        return { submission: sub } as T;
+      }
+    }
+    return { ok: true } as T;
+  }
+
+  if (cleanPath === '/api/events' && method === 'GET') {
+    return { events: state.schoolEvents } as T;
+  }
+
+  if (cleanPath === '/api/events' && method === 'POST') {
+    const ev = {
+      id: state.schoolEvents.length + 1,
+      title: body.title,
+      category: body.category || 'ACADEMIC',
+      eventDate: body.eventDate || todayStr,
+      endDate: body.endDate || '',
+      location: body.location || 'Main Campus',
+      audience: body.audience || 'ALL',
+      description: body.description || '',
+    };
+    state.schoolEvents.push(ev);
+    return { event: ev } as T;
+  }
+
+  if (cleanPath.startsWith('/api/events/') && method === 'DELETE') {
+    const id = Number(cleanPath.split('/').pop());
+    state.schoolEvents = state.schoolEvents.filter((e) => e.id !== id);
+    return { ok: true } as T;
+  }
+
+  // Library
+  if (cleanPath === '/api/library' && method === 'GET') {
+    return {
+      summary: {
+        totalTitles: state.libraryBooks.length,
+        totalCopies: state.libraryBooks.reduce((a, b) => a + b.totalCopies, 0),
+        availableCopies: state.libraryBooks.reduce((a, b) => a + b.availableCopies, 0),
+        activeLoans: state.libraryLoans.filter((l) => l.status !== 'RETURNED').length,
+        overdueLoans: state.libraryLoans.filter((l) => l.status !== 'RETURNED' && l.dueDate < todayStr).length,
+      },
+      books: state.libraryBooks,
+      loans: state.libraryLoans.map((l) => {
+        const bk = state.libraryBooks.find((b) => b.id === l.bookId);
+        const st = state.students.find((s) => s.id === l.studentId);
+        return {
+          ...l,
+          bookTitle: bk?.title || '',
+          accessionCode: bk?.accessionCode || '',
+          studentCode: st?.studentCode || '',
+          studentName: st?.fullName || '',
+          isOverdue: l.status !== 'RETURNED' && l.dueDate < todayStr,
+        };
+      }),
+    } as T;
+  }
+
+  if (cleanPath === '/api/library/books' && method === 'POST') {
+    const nextId = state.libraryBooks.length + 1;
+    const copies = Number(body.totalCopies) || 1;
+    const book = {
+      id: nextId,
+      isbn: body.isbn || '',
+      accessionCode: `LIB-${String(nextId).padStart(4, '0')}`,
+      title: body.title,
+      author: body.author,
+      category: body.category || 'TEXTBOOK',
+      shelfLocation: body.shelfLocation || 'Shelf A1',
+      totalCopies: copies,
+      availableCopies: copies,
+    };
+    state.libraryBooks.push(book);
+    return { book } as T;
+  }
+
+  if (cleanPath === '/api/library/loans' && method === 'POST') {
+    const bk = state.libraryBooks.find((b) => b.id === Number(body.bookId));
+    if (!bk || bk.availableCopies <= 0) throw new Error('No copies currently available.');
+    bk.availableCopies -= 1;
+    const loan = {
+      id: state.libraryLoans.length + 1,
+      bookId: bk.id,
+      studentId: Number(body.studentId),
+      issuedDate: todayStr,
+      dueDate: body.dueDate || '2026-12-30',
+      returnedDate: null,
+      fineCents: 0,
+      status: 'ISSUED',
+    };
+    state.libraryLoans.unshift(loan);
+    return { loan } as T;
+  }
+
+  if (cleanPath.startsWith('/api/library/loans/') && cleanPath.endsWith('/return') && method === 'POST') {
+    const id = Number(cleanPath.split('/')[4]);
+    const loan = state.libraryLoans.find((l) => l.id === id);
+    if (!loan) throw new Error('Loan not found.');
+    const bk = state.libraryBooks.find((b) => b.id === loan.bookId);
+    if (bk) bk.availableCopies = Math.min(bk.totalCopies, bk.availableCopies + 1);
+    const msDiff = new Date(todayStr).getTime() - new Date(loan.dueDate).getTime();
+    const overdueDays = msDiff > 0 ? Math.ceil(msDiff / (1000 * 60 * 60 * 24)) : 0;
+    const fineCents = overdueDays * 1000;
+    loan.status = 'RETURNED';
+    loan.returnedDate = todayStr;
+    loan.fineCents = fineCents;
+    if (body.billFineToInvoice && fineCents > 0) {
+      const st = state.students.find((s) => s.id === loan.studentId);
+      if (st) {
+        state.invoices.unshift({
+          id: state.invoices.length + 1,
+          invoiceNumber: `INV-LIB-${String(state.invoices.length + 1).padStart(4, '0')}`,
+          studentId: st.id,
+          studentCode: st.studentCode,
+          studentName: st.fullName,
+          gradeName: st.gradeName,
+          title: `Library Overdue Fine (${bk?.title || 'Book'})`,
+          dueDate: todayStr,
+          totalCents: fineCents,
+          paidCents: 0,
+          balanceCents: fineCents,
+          status: 'UNPAID',
+          items: [{ id: Date.now(), description: `Library overdue fine (${overdueDays} days)`, category: 'LIBRARY', amountCents: fineCents }],
+        });
+        st.totalFeeCents += fineCents;
+        st.balanceCents += fineCents;
+      }
+    }
+    return { loan, overdueDays, fineCents } as T;
+  }
+
+  // Transport & Fleet
+  if (cleanPath === '/api/transport' && method === 'GET') {
+    return {
+      routes: state.transportRoutes.map((r) => {
+        const enrolledCount = state.transportAssignments.filter((a) => a.routeId === r.id && a.status === 'ACTIVE').length;
+        return { ...r, enrolledCount, availableSeats: Math.max(0, r.capacity - enrolledCount) };
+      }),
+      assignments: state.transportAssignments.map((a) => {
+        const st = state.students.find((s) => s.id === a.studentId);
+        const rt = state.transportRoutes.find((r) => r.id === a.routeId);
+        return {
+          ...a,
+          studentCode: st?.studentCode || '',
+          studentName: st?.fullName || '',
+          gradeName: st?.gradeName || '',
+          routeCode: rt?.routeCode || '',
+          routeName: rt?.routeName || '',
+          vehiclePlate: rt?.vehiclePlate || '',
+          monthlyFeeCents: rt?.monthlyFeeCents || 0,
+        };
+      }),
+    } as T;
+  }
+
+  if (cleanPath === '/api/transport/routes' && method === 'POST') {
+    const nextId = state.transportRoutes.length + 1;
+    const route = {
+      id: nextId,
+      routeCode: `BUS-${String(nextId).padStart(2, '0')}`,
+      routeName: body.routeName,
+      vehiclePlate: String(body.vehiclePlate || 'AA-3-00000').toUpperCase(),
+      driverName: body.driverName,
+      driverPhone: body.driverPhone,
+      stopsSummary: body.stopsSummary,
+      capacity: Number(body.capacity) || 32,
+      monthlyFeeCents: Math.round(Number(body.monthlyFeeEtb || 1800) * 100),
+      status: 'ACTIVE',
+    };
+    state.transportRoutes.push(route);
+    return { route } as T;
+  }
+
+  if (cleanPath === '/api/transport/assignments' && method === 'POST') {
+    const existing = state.transportAssignments.find((a) => a.studentId === Number(body.studentId));
+    if (existing) {
+      existing.routeId = Number(body.routeId);
+      existing.pickupStop = body.pickupStop;
+      existing.tripType = body.tripType || 'ROUND_TRIP';
+      return { assignment: existing } as T;
+    }
+    const created = {
+      id: state.transportAssignments.length + 1,
+      routeId: Number(body.routeId),
+      studentId: Number(body.studentId),
+      pickupStop: body.pickupStop,
+      tripType: body.tripType || 'ROUND_TRIP',
+      status: 'ACTIVE',
+    };
+    state.transportAssignments.push(created);
+    return { assignment: created } as T;
+  }
+
+  if (cleanPath.startsWith('/api/transport/assignments/') && method === 'DELETE') {
+    const id = Number(cleanPath.split('/').pop());
+    state.transportAssignments = state.transportAssignments.filter((a) => a.id !== id);
+    return { ok: true } as T;
+  }
+
+  // Student Care (Clinic & Behavior)
+  if (cleanPath === '/api/student-care' && method === 'GET') {
+    return {
+      clinicVisits: state.clinicVisits.map((v) => {
+        const st = state.students.find((s) => s.id === v.studentId);
+        return { ...v, studentCode: st?.studentCode || '', studentName: st?.fullName || '' };
+      }),
+      behaviorRecords: state.behaviorRecords.map((r) => {
+        const st = state.students.find((s) => s.id === r.studentId);
+        return { ...r, studentCode: st?.studentCode || '', studentName: st?.fullName || '' };
+      }),
+    } as T;
+  }
+
+  if (cleanPath === '/api/clinic-visits' && method === 'POST') {
+    const visit = {
+      id: state.clinicVisits.length + 1,
+      studentId: Number(body.studentId),
+      visitDate: body.visitDate || todayStr,
+      symptoms: body.symptoms,
+      temperatureC: body.temperatureC || '36.8',
+      treatmentGiven: body.treatmentGiven,
+      disposition: body.disposition || 'RETURNED_TO_CLASS',
+      parentNotified: Boolean(body.parentNotified),
+    };
+    state.clinicVisits.unshift(visit);
+    return { visit } as T;
+  }
+
+  if (cleanPath === '/api/behavior-records' && method === 'POST') {
+    const record = {
+      id: state.behaviorRecords.length + 1,
+      studentId: Number(body.studentId),
+      recordDate: body.recordDate || todayStr,
+      recordType: body.recordType || 'MERIT',
+      category: body.category || 'CONDUCT',
+      points: Number(body.points) || 0,
+      description: body.description,
+      actionTaken: body.actionTaken || '',
+      parentNotified: Boolean(body.parentNotified),
+    };
+    state.behaviorRecords.unshift(record);
+    return { record } as T;
+  }
+
+  // Purchase Orders
+  if (cleanPath === '/api/purchase-orders' && method === 'GET') {
+    return {
+      purchaseOrders: state.purchaseOrders.map((po) => ({
+        ...po,
+        supplierName: state.suppliers.find((s) => s.id === po.supplierId)?.name || 'Supplier',
+      })),
+    } as T;
+  }
+
+  if (cleanPath === '/api/purchase-orders' && method === 'POST') {
+    const nextId = state.purchaseOrders.length + 1;
+    const rawItems = Array.isArray(body.items) ? body.items : [];
+    const items = rawItems.map((it: { inventoryItemId?: number | null; description: string; quantity: number; unitCostEtb: number }, idx: number) => {
+      const unitCostCents = Math.round(Number(it.unitCostEtb) * 100);
+      const quantity = Number(it.quantity) || 1;
+      return {
+        id: Date.now() + idx,
+        inventoryItemId: it.inventoryItemId ? Number(it.inventoryItemId) : null,
+        description: it.description,
+        quantity,
+        unitCostCents,
+        lineTotalCents: quantity * unitCostCents,
+      };
+    });
+    const totalCents = items.reduce((s: number, it: { lineTotalCents: number }) => s + it.lineTotalCents, 0);
+    const po = {
+      id: nextId,
+      poNumber: `PO-2026-${String(nextId).padStart(4, '0')}`,
+      supplierId: Number(body.supplierId),
+      orderDate: todayStr,
+      expectedDate: body.expectedDate || '',
+      status: 'DRAFT',
+      totalCents,
+      notes: body.notes || '',
+      items,
+    };
+    state.purchaseOrders.unshift(po);
+    return { purchaseOrder: po } as T;
+  }
+
+  if (cleanPath.startsWith('/api/purchase-orders/') && cleanPath.endsWith('/status') && method === 'PATCH') {
+    const id = Number(cleanPath.split('/')[3]);
+    const po = state.purchaseOrders.find((p) => p.id === id);
+    if (po) {
+      po.status = body.status;
+      if (body.status === 'RECEIVED') {
+        for (const line of po.items) {
+          if (line.inventoryItemId) {
+            const inv = state.inventoryItems.find((i) => i.id === line.inventoryItemId);
+            if (inv) {
+              inv.quantityAvailable += line.quantity;
+              inv.totalValueCents = inv.quantityAvailable * inv.unitCostCents;
+              inv.status = inv.quantityAvailable <= 0 ? 'OUT_OF_STOCK' : inv.quantityAvailable <= inv.minStockLevel ? 'LOW_STOCK' : 'IN_STOCK';
+              state.inventoryMovements.unshift({
+                id: state.inventoryMovements.length + 1,
+                itemName: inv.name,
+                movementType: 'PURCHASE',
+                quantity: line.quantity,
+                referenceNote: `Received via ${po.poNumber}`,
+                createdAt: new Date().toISOString(),
+              });
+            }
+          }
+        }
+        const sup = state.suppliers.find((s) => s.id === po.supplierId);
+        if (sup) sup.balanceOwedCents += po.totalCents;
+        state.expenses.unshift({
+          id: state.expenses.length + 1,
+          expenseNumber: `EXP-PO-${state.expenses.length + 1}`,
+          category: 'SUPPLIES',
+          vendorName: sup?.name || 'Supplier',
+          description: `Goods Received (${po.poNumber})`,
+          amountCents: po.totalCents,
+          expenseDate: todayStr,
+          paymentStatus: 'PAYABLE',
+        });
+      }
+    }
+    return { purchaseOrder: po } as T;
   }
 
   if (cleanPath === '/api/audit-logs') return { logs: [] } as T;

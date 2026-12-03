@@ -28,6 +28,10 @@ import {
   CheckCircle2,
   PanelLeftClose,
   PanelLeftOpen,
+  UserPlus,
+  Library,
+  Bus,
+  HeartPulse,
 } from 'lucide-react';
 import { auth, googleAuthProvider } from './lib/firebase';
 import { apiFetch, setRoleViewHeader, setDemoPreviewMode } from './lib/api';
@@ -38,6 +42,7 @@ import { FinanceModule } from './components/FinanceModule';
 import { HrPayrollModule } from './components/HrPayrollModule';
 import { InventoryExpensesAccountingModule } from './components/InventoryExpensesAccountingModule';
 import { AcademicsNotificationsSettingsModule } from './components/AcademicsNotificationsSettingsModule';
+import { CampusServicesModule } from './components/CampusServicesModule';
 import { CommandPalette } from './components/CommandPalette';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallControls';
 
@@ -70,6 +75,10 @@ type NavKey =
   | 'parents'
   | 'classes'
   | 'academics'
+  | 'admissions'
+  | 'library'
+  | 'transport'
+  | 'studentCare'
   | 'payments'
   | 'invoices'
   | 'employees'
@@ -84,7 +93,7 @@ type NavKey =
   | 'settings'
   | 'parentPortal';
 
-type NavGroup = 'Command' | 'Students & Academics' | 'Treasury & Billing' | 'People & Stock' | 'Governance';
+type NavGroup = 'Command' | 'Students & Academics' | 'Campus Services' | 'Treasury & Billing' | 'People & Stock' | 'Governance';
 
 const NAV_ITEMS: Array<{
   key: NavKey;
@@ -97,6 +106,10 @@ const NAV_ITEMS: Array<{
   { key: 'parents', group: 'Students & Academics', icon: UserCheck, roles: ['SUPER_ADMIN', 'OWNER', 'ADMIN', 'ACCOUNTANT'] },
   { key: 'classes', group: 'Students & Academics', icon: School, roles: ['SUPER_ADMIN', 'OWNER', 'ADMIN', 'TEACHER'] },
   { key: 'academics', group: 'Students & Academics', icon: BookOpen, roles: ['SUPER_ADMIN', 'OWNER', 'ADMIN', 'TEACHER', 'PARENT', 'STUDENT'] },
+  { key: 'admissions', group: 'Campus Services', icon: UserPlus, roles: ['SUPER_ADMIN', 'OWNER', 'ADMIN', 'ACCOUNTANT'] },
+  { key: 'library', group: 'Campus Services', icon: Library, roles: ['SUPER_ADMIN', 'OWNER', 'ADMIN', 'TEACHER', 'STUDENT'] },
+  { key: 'transport', group: 'Campus Services', icon: Bus, roles: ['SUPER_ADMIN', 'OWNER', 'ADMIN', 'ACCOUNTANT', 'PARENT'] },
+  { key: 'studentCare', group: 'Campus Services', icon: HeartPulse, roles: ['SUPER_ADMIN', 'OWNER', 'ADMIN', 'TEACHER', 'PARENT'] },
   { key: 'parentPortal', group: 'Treasury & Billing', icon: CreditCard, roles: ['SUPER_ADMIN', 'OWNER', 'PARENT', 'STUDENT', 'ACCOUNTANT'] },
   { key: 'payments', group: 'Treasury & Billing', icon: CreditCard, roles: ['SUPER_ADMIN', 'OWNER', 'ACCOUNTANT', 'ADMIN'] },
   { key: 'invoices', group: 'Treasury & Billing', icon: FileText, roles: ['SUPER_ADMIN', 'OWNER', 'ACCOUNTANT', 'ADMIN'] },
@@ -112,7 +125,7 @@ const NAV_ITEMS: Array<{
   { key: 'settings', group: 'Governance', icon: Settings, roles: ['SUPER_ADMIN', 'OWNER', 'ADMIN'] },
 ];
 
-const NAV_GROUPS: NavGroup[] = ['Command', 'Students & Academics', 'Treasury & Billing', 'People & Stock', 'Governance'];
+const NAV_GROUPS: NavGroup[] = ['Command', 'Students & Academics', 'Campus Services', 'Treasury & Billing', 'People & Stock', 'Governance'];
 
 function BrandMark() {
   return (
@@ -1043,6 +1056,17 @@ export default function App() {
                   schools={me?.schools || []}
                   branches={me?.branches || []}
                   onReloadContext={loadContext}
+                />
+              )}
+
+              {(activeNav === 'admissions' ||
+                activeNav === 'library' ||
+                activeNav === 'transport' ||
+                activeNav === 'studentCare') && (
+                <CampusServicesModule
+                  view={activeNav}
+                  grades={me?.grades || []}
+                  userRole={effectiveRole}
                 />
               )}
             </div>

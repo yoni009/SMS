@@ -23,6 +23,11 @@ import {
   payrollConfigs,
   paymentProviders,
   auditLogs,
+  admissions,
+  libraryLoans,
+  transportAssignments,
+  clinicVisits,
+  purchaseOrders,
 } from '../db/schema.ts';
 import type { AuthRequest } from '../middleware/auth.ts';
 import {
@@ -361,7 +366,7 @@ router.get('/overview', requireAuth, requireSchool, async (req: AuthRequest, res
   const branchFilter = req.query.branchId ? Number(req.query.branchId) : null;
 
   try {
-    const [allStudents, allEmployees, allSections, allBranches, allInvoices, allPayments, allExpenses, allInventory, allSuppliers, allAtt, allPayroll, allGrades] =
+    const [allStudents, allEmployees, allSections, allBranches, allInvoices, allPayments, allExpenses, allInventory, allSuppliers, allAtt, allPayroll, allGrades, allAdmissions, allLoans, allTransport, allClinic, allPOs] =
       await Promise.all([
         db.select().from(students).where(eq(students.schoolId, schoolId)),
         db.select().from(employees).where(eq(employees.schoolId, schoolId)),
@@ -375,6 +380,11 @@ router.get('/overview', requireAuth, requireSchool, async (req: AuthRequest, res
         db.select().from(employeeAttendance).where(eq(employeeAttendance.schoolId, schoolId)),
         db.select().from(payrollRuns).where(eq(payrollRuns.schoolId, schoolId)),
         db.select().from(grades).where(eq(grades.schoolId, schoolId)),
+        db.select().from(admissions).where(eq(admissions.schoolId, schoolId)),
+        db.select().from(libraryLoans).where(eq(libraryLoans.schoolId, schoolId)),
+        db.select().from(transportAssignments).where(eq(transportAssignments.schoolId, schoolId)),
+        db.select().from(clinicVisits).where(eq(clinicVisits.schoolId, schoolId)),
+        db.select().from(purchaseOrders).where(eq(purchaseOrders.schoolId, schoolId)),
       ]);
 
     const filteredStudents = branchFilter
@@ -523,6 +533,13 @@ router.get('/overview', requireAuth, requireSchool, async (req: AuthRequest, res
       cashFlowTrend,
       lowStockCount: allInventory.filter((i) => i.quantityAvailable <= i.minStockLevel).length,
       overdueInvoiceCount: filteredInvoices.filter((i) => i.status === 'OVERDUE').length,
+      campusMetrics: {
+        pendingAdmissions: allAdmissions.filter((a) => !['ENROLLED', 'REJECTED'].includes(a.status)).length,
+        activeLibraryLoans: allLoans.filter((l) => l.status !== 'RETURNED').length,
+        transportRiders: allTransport.filter((t) => t.status === 'ACTIVE').length,
+        clinicVisitsToday: allClinic.filter((c) => c.visitDate === todayStr).length,
+        openPurchaseOrders: allPOs.filter((po) => po.status === 'DRAFT' || po.status === 'APPROVED').length,
+      },
     });
   } catch (error) {
     console.error('Error building owner overview:', error);

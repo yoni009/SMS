@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Plus, Search, Upload, CreditCard, Printer, ArrowRightLeft } from 'lucide-react';
+import { Plus, Search, Upload, CreditCard, Printer, ArrowRightLeft, GraduationCap } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { formatETB } from '../lib/i18n';
 import {
@@ -83,6 +83,7 @@ interface StudentProfileData {
     createdAt: string;
   }>;
   results: Array<{ id: number; examName: string; subjectName: string; score: number; maxScore: number; letterGrade: string }>;
+  attendance?: Array<{ id: number; attendanceDate: string; status: string; notes: string }>;
 }
 
 function initials(name: string) {
@@ -133,6 +134,13 @@ export function StudentsModule({
   const [showBulk, setShowBulk] = useState(false);
   const [showAddClass, setShowAddClass] = useState(false);
   const [showAddParent, setShowAddParent] = useState(false);
+  const [showPromoteModal, setShowPromoteModal] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [promoteForm, setPromoteForm] = useState({
+    targetAction: 'PROMOTE' as 'PROMOTE' | 'GRADUATE',
+    targetGradeId: '',
+    targetSectionId: '',
+  });
   const [profile, setProfile] = useState<StudentProfileData | null>(null);
   const [showIdCard, setShowIdCard] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -217,6 +225,7 @@ export function StudentsModule({
     setBulkGradeId((prev) => prev || firstG);
     setBulkSectionId((prev) => prev || secVal);
     setClassForm((c) => (c.gradeId ? c : { ...c, gradeId: firstG }));
+    setPromoteForm((p) => (p.targetGradeId ? p : { ...p, targetGradeId: firstG, targetSectionId: p.targetSectionId || secVal }));
   }, [grades, classes]);
 
   const openProfile = async (id: number) => {
@@ -318,6 +327,41 @@ export function StudentsModule({
       await loadAll();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to register parent.');
+    }
+  };
+
+  const toggleSelectStudent = (id: number) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const handleBulkPromote = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (selectedIds.length === 0) return;
+    setErrorMsg('');
+    try {
+      const payload =
+        promoteForm.targetAction === 'GRADUATE'
+          ? { studentIds: selectedIds, targetAction: 'GRADUATE' }
+          : {
+              studentIds: selectedIds,
+              targetAction: 'PROMOTE',
+              targetGradeId: Number(promoteForm.targetGradeId),
+              targetSectionId: Number(promoteForm.targetSectionId),
+            };
+      const res = await apiFetch<{ updatedCount: number }>('/api/students/promote', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      setShowPromoteModal(false);
+      setSelectedIds([]);
+      setNotice(
+        promoteForm.targetAction === 'GRADUATE'
+          ? `Graduated ${res.updatedCount} selected student(s).`
+          : `Promoted ${res.updatedCount} selected student(s) to the target grade & section.`
+      );
+      await loadAll();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Bulk promotion failed.');
     }
   };
 
@@ -566,6 +610,19 @@ export function StudentsModule({
                     )
                   }
                 />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (selectedIds.length === 0) {
+                      setSelectedIds(pagedStudents.map((s) => s.id));
+                    }
+                    setShowPromoteModal(true);
+                  }}
+                  className="erp-btn-secondary"
+                >
+                  <GraduationCap className="w-3.5 h-3.5 text-[#0066FF]" />
+                  <span>{selectedIds.length > 0 ? `Promote / Graduate (${selectedIds.length})` : 'Promote / Graduate'}</span>
+                </button>
                 <button type="button" onClick={() => setShowBulk(true)} className="erp-btn-secondary">
                   <Upload className="w-3.5 h-3.5" />
                   <span>Bulk CSV</span>
@@ -656,6 +713,22 @@ export function StudentsModule({
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr>
+                  <th className="erp-th w-9">
+                    <input
+                      type="checkbox"
+                      aria-label="Select all visible students"
+                      checked={pagedStudents.length > 0 && pagedStudents.every((s) => selectedIds.includes(s.id))}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setSelectedIds((prev) => Array.from(new Set([...prev, ...pagedStudents.map((s) => s.id)])));
+                        } else {
+                          const pageIds = new Set(pagedStudents.map((s) => s.id));
+                          setSelectedIds((prev) => prev.filter((id) => !pageIds.has(id)));
+                        }
+                      }}
+                      className="rounded border-slate-300 text-[#0066FF] cursor-pointer"
+                    />
+                  </th>
                   <SortableTh label="Student ID" active={sortKey === 'studentCode'} direction={sortDir} onClick={() => toggleSort('studentCode')} />
                   <SortableTh label="Student Name" active={sortKey === 'fullName'} direction={sortDir} onClick={() => toggleSort('fullName')} />
                   <th className="erp-th">Parent / Guardian</th>
@@ -669,7 +742,7 @@ export function StudentsModule({
               <tbody className="divide-y divide-slate-100">
                 {pagedStudents.length === 0 ? (
                   <tr>
-                    <td colSpan={8}>
+                    <td colSpan={9}>
                       <EmptyState
                         title="No matching students"
                         description="Adjust your search query or grade/status filters to locate a student record."
@@ -683,6 +756,15 @@ export function StudentsModule({
                       onClick={() => openProfile(st.id)}
                       className="hover:bg-[#F4F8FF] cursor-pointer transition-colors"
                     >
+                      <td className="erp-td" onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${st.fullName}`}
+                          checked={selectedIds.includes(st.id)}
+                          onChange={() => toggleSelectStudent(st.id)}
+                          className="rounded border-slate-300 text-[#0066FF] cursor-pointer"
+                        />
+                      </td>
                       <td className="erp-td font-mono font-semibold text-[#0052CC] whitespace-nowrap">
                         {st.studentCode}
                       </td>
@@ -896,6 +978,67 @@ export function StudentsModule({
               </div>
             </div>
 
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Academic Exam Results</h4>
+                <div className="border border-slate-200 rounded-xl overflow-hidden bg-white text-xs">
+                  {profile.results.length === 0 ? (
+                    <div className="p-4 text-slate-400">No exam grades recorded yet.</div>
+                  ) : (
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="bg-[#FAFCFF] border-b border-slate-200/80">
+                          <th className="px-3 py-2 font-semibold text-slate-500">Subject</th>
+                          <th className="px-3 py-2 font-semibold text-slate-500">Exam</th>
+                          <th className="px-3 py-2 font-semibold text-slate-500 text-right">Score</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {profile.results.map((r) => (
+                          <tr key={r.id}>
+                            <td className="px-3 py-2 font-medium text-slate-900">{r.subjectName}</td>
+                            <td className="px-3 py-2 text-slate-500">{r.examName}</td>
+                            <td className="px-3 py-2 text-right font-mono tabular-nums">
+                              <strong>{r.score}/{r.maxScore}</strong>{' '}
+                              <span className="text-[#0052CC] font-bold">({r.letterGrade})</span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Recent Attendance Log</h4>
+                <div className="border border-slate-200 rounded-xl overflow-hidden bg-white text-xs">
+                  {!profile.attendance || profile.attendance.length === 0 ? (
+                    <div className="p-4 text-slate-400">No recent attendance logs recorded.</div>
+                  ) : (
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="bg-[#FAFCFF] border-b border-slate-200/80">
+                          <th className="px-3 py-2 font-semibold text-slate-500">Date</th>
+                          <th className="px-3 py-2 font-semibold text-slate-500">Status</th>
+                          <th className="px-3 py-2 font-semibold text-slate-500">Notes</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {profile.attendance.slice(0, 8).map((att) => (
+                          <tr key={att.id}>
+                            <td className="px-3 py-2 font-mono text-slate-700">{att.attendanceDate}</td>
+                            <td className="px-3 py-2"><StatusLabel status={att.status} /></td>
+                            <td className="px-3 py-2 text-slate-500 truncate max-w-[140px]">{att.notes || '—'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              </div>
+            </div>
+
             <div>
               <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5">Lifecycle Actions</h4>
               <div className="flex flex-wrap gap-2">
@@ -1085,6 +1228,72 @@ export function StudentsModule({
           <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
             <button type="button" onClick={() => setShowAddParent(false)} className="erp-btn-secondary">Cancel</button>
             <button type="submit" className="erp-btn-primary">Save Parent</button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Bulk Grade Promotion / Graduation Modal */}
+      <Modal
+        open={showPromoteModal}
+        onClose={() => setShowPromoteModal(false)}
+        title="Bulk Student Grade Promotion & Graduation"
+        subtitle={`${selectedIds.length} student(s) currently selected`}
+      >
+        <form onSubmit={handleBulkPromote} className="space-y-4 text-xs">
+          <div>
+            <label className="block font-semibold text-slate-700 mb-1">Batch Action</label>
+            <select
+              value={promoteForm.targetAction}
+              onChange={(e) => setPromoteForm({ ...promoteForm, targetAction: e.target.value as 'PROMOTE' | 'GRADUATE' })}
+              className="erp-select w-full"
+            >
+              <option value="PROMOTE">Promote to Next Grade & Section</option>
+              <option value="GRADUATE">Mark Selected Students as Graduated</option>
+            </select>
+          </div>
+
+          {promoteForm.targetAction === 'PROMOTE' && (
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Target Grade</label>
+                <select
+                  required
+                  value={promoteForm.targetGradeId}
+                  onChange={(e) => {
+                    const gId = e.target.value;
+                    const sec = classes.find((c) => String(c.gradeId) === gId);
+                    setPromoteForm({ ...promoteForm, targetGradeId: gId, targetSectionId: sec ? String(sec.id) : '' });
+                  }}
+                  className="erp-select w-full"
+                >
+                  {grades.map((g) => (
+                    <option key={g.id} value={String(g.id)}>{g.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Target Classroom Section</label>
+                <select
+                  required
+                  value={promoteForm.targetSectionId}
+                  onChange={(e) => setPromoteForm({ ...promoteForm, targetSectionId: e.target.value })}
+                  className="erp-select w-full"
+                >
+                  {classes
+                    .filter((c) => !promoteForm.targetGradeId || String(c.gradeId) === promoteForm.targetGradeId)
+                    .map((c) => (
+                      <option key={c.id} value={String(c.id)}>{c.displayName}</option>
+                    ))}
+                </select>
+              </div>
+            </div>
+          )}
+
+          <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+            <button type="button" onClick={() => setShowPromoteModal(false)} className="erp-btn-secondary">Cancel</button>
+            <button type="submit" disabled={selectedIds.length === 0} className="erp-btn-primary">
+              {promoteForm.targetAction === 'GRADUATE' ? `Graduate ${selectedIds.length} Student(s)` : `Promote ${selectedIds.length} Student(s)`}
+            </button>
           </div>
         </form>
       </Modal>

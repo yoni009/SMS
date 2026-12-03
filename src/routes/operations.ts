@@ -25,6 +25,8 @@ import {
   students,
   sections,
   grades,
+  academicYears,
+  semesters,
   notifications,
   notificationPreferences,
 } from '../db/schema.ts';
@@ -884,15 +886,16 @@ router.get('/accounting/statements', requireAuth, requireSchool, requireRoles(['
 router.get('/academics/overview', requireAuth, requireSchool, async (req: AuthRequest, res) => {
   const schoolId = req.currentUser!.schoolId!;
   try {
-    const [allSubjects, allTimetables, allExams, allResults, allSections, allGrades, allEmployees, allStudents] = await Promise.all([
+    const [allSubjects, allTimetables, allExams, allResults, allSections, allGrades, allEmployees, allStudents, allAtt] = await Promise.all([
       db.select().from(subjects).where(eq(subjects.schoolId, schoolId)),
       db.select().from(timetables).where(eq(timetables.schoolId, schoolId)),
       db.select().from(examinations).where(eq(examinations.schoolId, schoolId)),
       db.select().from(examResults).where(eq(examResults.schoolId, schoolId)),
       db.select().from(sections).where(eq(sections.schoolId, schoolId)),
-      db.select().from(grades).where(eq(grades.schoolId, schoolId)),
+      db.select().from(grades).where(eq(grades.schoolId, schoolId)).orderBy(grades.levelOrder),
       db.select().from(employees).where(eq(employees.schoolId, schoolId)),
-      db.select().from(students).where(eq(students.schoolId, schoolId)),
+      db.select().from(students).where(eq(students.schoolId, schoolId)).orderBy(students.studentCode),
+      db.select().from(studentAttendance).where(eq(studentAttendance.schoolId, schoolId)),
     ]);
 
     const subMap = new Map(allSubjects.map((s) => [s.id, s]));
@@ -902,10 +905,39 @@ router.get('/academics/overview', requireAuth, requireSchool, async (req: AuthRe
     const stMap = new Map(allStudents.map((s) => [s.id, s]));
     const examMap = new Map(allExams.map((e) => [e.id, e.name]));
 
+    const attendanceSummaryByCode: Record<string, { present: number; absent: number; late: number; total: number }> = {};
+    for (const att of allAtt) {
+      const st = stMap.get(att.studentId);
+      if (!st) continue;
+      if (!attendanceSummaryByCode[st.studentCode]) {
+        attendanceSummaryByCode[st.studentCode] = { present: 0, absent: 0, late: 0, total: 0 };
+      }
+      const bucket = attendanceSummaryByCode[st.studentCode];
+      bucket.total += 1;
+      if (att.status === 'PRESENT') bucket.present += 1;
+      else if (att.status === 'ABSENT') bucket.absent += 1;
+      else if (att.status === 'LATE') bucket.late += 1;
+    }
+
     res.json({
       subjects: allSubjects.map((s) => ({
         ...s,
         gradeName: s.gradeId ? gradeMap.get(s.gradeId) || '' : 'All',
+      })),
+      grades: allGrades,
+      sections: allSections.map((sec) => ({
+        ...sec,
+        displayName: `${gradeMap.get(sec.gradeId) || ''} - ${sec.name}`.trim(),
+      })),
+      teachers: allEmployees.filter((e) => e.isTeacher && e.status === 'ACTIVE').map((e) => ({ id: e.id, fullName: e.fullName, department: e.department })),
+      students: allStudents.filter((s) => s.status === 'ACTIVE').map((s) => ({
+        id: s.id,
+        studentCode: s.studentCode,
+        fullName: s.fullName,
+        gradeId: s.gradeId,
+        sectionId: s.sectionId,
+        gradeName: gradeMap.get(s.gradeId) || '',
+        sectionName: secMap.get(s.sectionId)?.name || '',
       })),
       timetables: allTimetables.map((t) => {
         const sec = secMap.get(t.sectionId);
@@ -920,17 +952,111 @@ router.get('/academics/overview', requireAuth, requireSchool, async (req: AuthRe
         ...e,
         gradeName: gradeMap.get(e.gradeId) || '',
       })),
-      results: allResults.map((r) => ({
-        ...r,
-        studentCode: stMap.get(r.studentId)?.studentCode || '',
-        studentName: stMap.get(r.studentId)?.fullName || '',
-        subjectName: subMap.get(r.subjectId)?.name || '',
-        examName: examMap.get(r.examinationId) || '',
-      })),
+      results: allResults.map((r) => {
+        const st = stMap.get(r.studentId);
+        return {
+          ...r,
+          studentCode: st?.studentCode || '',
+          studentName: st?.fullName || '',
+          gradeName: st ? gradeMap.get(st.gradeId) || '' : '',
+          sectionName: st ? secMap.get(st.sectionId)?.name || '' : '',
+          subjectName: subMap.get(r.subjectId)?.name || '',
+          examName: examMap.get(r.examinationId) || '',
+        };
+      }),
+      attendanceSummaryByCode,
     });
   } catch (error) {
     console.error('Error loading academics:', error);
     res.status(500).json({ error: 'Failed to load academic records.' });
+  }
+});
+
+router.post('/academics/subjects', requireAuth, requireSchool, requireRoles(['OWNER', 'ADMIN']), async (req: AuthRequest, res) => {
+  const parsed = z.object({
+    code: z.string().min(2),
+    name: z.string().min(2),
+    nameAmharic: z.string().optional(),
+    gradeId: z.number().int().positive().nullable().optional(),
+    weeklyHours: z.number().int().min(1).max(20).default(4),
+  }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid subject details.' });
+
+  try {
+    const [created] = await db
+      .insert(subjects)
+      .values({
+        schoolId: req.currentUser!.schoolId!,
+        code: parsed.data.code.toUpperCase(),
+        name: parsed.data.name,
+        nameAmharic: parsed.data.nameAmharic || '',
+        gradeId: parsed.data.gradeId ?? null,
+        weeklyHours: parsed.data.weeklyHours,
+      })
+      .returning();
+    res.status(201).json({ subject: created });
+  } catch (error) {
+    console.error('Error creating subject:', error);
+    res.status(500).json({ error: 'Failed to add subject.' });
+  }
+});
+
+router.post('/academics/timetables', requireAuth, requireSchool, requireRoles(['OWNER', 'ADMIN', 'TEACHER']), async (req: AuthRequest, res) => {
+  const parsed = z.object({
+    sectionId: z.number().int().positive(),
+    subjectId: z.number().int().positive(),
+    employeeId: z.number().int().positive(),
+    dayOfWeek: z.enum(['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT']),
+    startTime: z.string().min(4),
+    endTime: z.string().min(4),
+    room: z.string().default('Room 101'),
+  }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid timetable period.' });
+
+  try {
+    const [created] = await db
+      .insert(timetables)
+      .values({ schoolId: req.currentUser!.schoolId!, ...parsed.data })
+      .returning();
+    res.status(201).json({ timetable: created });
+  } catch (error) {
+    console.error('Error creating timetable period:', error);
+    res.status(500).json({ error: 'Failed to add timetable slot.' });
+  }
+});
+
+router.post('/academics/examinations', requireAuth, requireSchool, requireRoles(['OWNER', 'ADMIN', 'TEACHER']), async (req: AuthRequest, res) => {
+  const parsed = z.object({
+    name: z.string().min(2),
+    examType: z.enum(['MIDTERM', 'FINAL', 'QUIZ', 'NATIONAL_MOCK']).default('FINAL'),
+    gradeId: z.number().int().positive(),
+    maxScore: z.number().int().positive().default(100),
+    examDate: z.string().min(4),
+  }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid examination configuration.' });
+
+  const schoolId = req.currentUser!.schoolId!;
+  try {
+    const ay = (await db.select().from(academicYears).where(eq(academicYears.schoolId, schoolId)).limit(1))[0];
+    if (!ay) return res.status(400).json({ error: 'No active academic year.' });
+    const sem = (await db.select().from(semesters).where(eq(semesters.schoolId, schoolId)).limit(1))[0];
+    const [created] = await db
+      .insert(examinations)
+      .values({
+        schoolId,
+        academicYearId: ay.id,
+        semesterId: sem?.id ?? null,
+        gradeId: parsed.data.gradeId,
+        name: parsed.data.name,
+        examType: parsed.data.examType,
+        maxScore: parsed.data.maxScore,
+        examDate: parsed.data.examDate,
+      })
+      .returning();
+    res.status(201).json({ examination: created });
+  } catch (error) {
+    console.error('Error creating exam:', error);
+    res.status(500).json({ error: 'Failed to create examination.' });
   }
 });
 

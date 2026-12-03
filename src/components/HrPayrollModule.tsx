@@ -130,8 +130,17 @@ export function HrPayrollModule({
   const [notice, setNotice] = useState('');
   const [showAddEmp, setShowAddEmp] = useState(false);
   const [showGenPayroll, setShowGenPayroll] = useState(false);
+  const [showLeaveModal, setShowLeaveModal] = useState(false);
   const [selectedSlip, setSelectedSlip] = useState<Payslip | null>(null);
   const [attDate, setAttDate] = useState(new Date().toISOString().slice(0, 10));
+  const [leaveForm, setLeaveForm] = useState({
+    employeeId: '',
+    leaveType: 'ANNUAL' as 'ANNUAL' | 'SICK' | 'MATERNITY' | 'UNPAID' | 'EMERGENCY',
+    startDate: new Date().toISOString().slice(0, 10),
+    endDate: new Date().toISOString().slice(0, 10),
+    daysCount: 2,
+    reason: '',
+  });
 
   const [empForm, setEmpForm] = useState({
     fullName: '',
@@ -162,6 +171,9 @@ export function HrPayrollModule({
       setEmployees(empRes.employees);
       setAttData(attRes);
       setPayrollData(payRes);
+      if (empRes.employees.length > 0 && !leaveForm.employeeId) {
+        setLeaveForm((f) => ({ ...f, employeeId: String(empRes.employees[0].id) }));
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to load HR & Payroll data.');
     } finally {
@@ -225,6 +237,29 @@ export function HrPayrollModule({
       await load();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to update leave request.');
+    }
+  };
+
+  const handleSubmitLeave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await apiFetch('/api/leave-requests', {
+        method: 'POST',
+        body: JSON.stringify({
+          employeeId: Number(leaveForm.employeeId),
+          leaveType: leaveForm.leaveType,
+          startDate: leaveForm.startDate,
+          endDate: leaveForm.endDate,
+          daysCount: Number(leaveForm.daysCount),
+          reason: leaveForm.reason,
+        }),
+      });
+      setShowLeaveModal(false);
+      setLeaveForm((f) => ({ ...f, reason: '' }));
+      setNotice('Employee leave request submitted.');
+      await load();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to submit leave request.');
     }
   };
 
@@ -450,12 +485,20 @@ export function HrPayrollModule({
           </div>
 
           <div className="erp-card overflow-hidden">
-            <div className="px-5 py-3.5 bg-[#FAFCFF] border-b border-slate-200/80 flex items-center justify-between">
+            <div className="px-5 py-3.5 bg-[#FAFCFF] border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Users className="w-4 h-4 text-[#0066FF]" />
                 <h3 className="text-sm font-bold text-slate-900">Employee Leave Requests</h3>
+                <span className="text-xs font-mono text-slate-500 ml-1">({attData.leaveRequests.length})</span>
               </div>
-              <span className="text-xs font-mono text-slate-500">{attData.leaveRequests.length} requests</span>
+              <button
+                type="button"
+                onClick={() => setShowLeaveModal(true)}
+                className="erp-btn-secondary py-1.5 px-3 text-xs"
+              >
+                <Plus className="w-3.5 h-3.5 text-[#0066FF]" />
+                <span>Submit Leave Request</span>
+              </button>
             </div>
             {attData.leaveRequests.length === 0 ? (
               <EmptyState title="No leave requests" description="Pending and approved staff leave records will appear here." />
@@ -776,6 +819,91 @@ export function HrPayrollModule({
           <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
             <button type="button" onClick={() => setShowGenPayroll(false)} className="erp-btn-secondary">Cancel</button>
             <button type="submit" className="erp-btn-primary">Calculate & Draft Payroll</button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Submit Leave Request Modal */}
+      <Modal open={showLeaveModal} onClose={() => setShowLeaveModal(false)} title="Submit Employee Leave Request">
+        <form onSubmit={handleSubmitLeave} className="space-y-3.5 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Staff Member</label>
+              <select
+                required
+                value={leaveForm.employeeId}
+                onChange={(e) => setLeaveForm({ ...leaveForm, employeeId: e.target.value })}
+                className="erp-select w-full"
+              >
+                {employees.map((emp) => (
+                  <option key={emp.id} value={String(emp.id)}>
+                    {emp.employeeCode} · {emp.fullName}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Leave Type</label>
+              <select
+                value={leaveForm.leaveType}
+                onChange={(e) => setLeaveForm({ ...leaveForm, leaveType: e.target.value as typeof leaveForm.leaveType })}
+                className="erp-select w-full"
+              >
+                <option value="ANNUAL">Annual Leave</option>
+                <option value="SICK">Sick Leave</option>
+                <option value="MATERNITY">Maternity Leave</option>
+                <option value="UNPAID">Unpaid Leave</option>
+                <option value="EMERGENCY">Emergency Leave</option>
+              </select>
+            </div>
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Start Date</label>
+              <input
+                type="date"
+                required
+                value={leaveForm.startDate}
+                onChange={(e) => setLeaveForm({ ...leaveForm, startDate: e.target.value })}
+                className="erp-input font-mono"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">End Date</label>
+              <input
+                type="date"
+                required
+                value={leaveForm.endDate}
+                onChange={(e) => setLeaveForm({ ...leaveForm, endDate: e.target.value })}
+                className="erp-input font-mono"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Days Count</label>
+              <input
+                type="number"
+                min={1}
+                required
+                value={leaveForm.daysCount}
+                onChange={(e) => setLeaveForm({ ...leaveForm, daysCount: Number(e.target.value) })}
+                className="erp-input font-mono"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block font-semibold text-slate-700 mb-1">Reason / Coverage Notes</label>
+            <textarea
+              required
+              rows={2}
+              value={leaveForm.reason}
+              onChange={(e) => setLeaveForm({ ...leaveForm, reason: e.target.value })}
+              className="erp-input"
+              placeholder="Explain leave purpose or substitute coverage..."
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+            <button type="button" onClick={() => setShowLeaveModal(false)} className="erp-btn-secondary">Cancel</button>
+            <button type="submit" className="erp-btn-primary">Submit Request</button>
           </div>
         </form>
       </Modal>

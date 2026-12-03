@@ -131,6 +131,17 @@ router.get('/students/:id', requireAuth, requireSchool, async (req: AuthRequest,
     if (stRows.length === 0) return res.status(404).json({ error: 'Student not found.' });
 
     const student = stRows[0];
+    const role = req.effectiveRole || req.currentUser!.role;
+    if (role === 'PARENT' && req.currentUser!.linkedEntityId) {
+      const linkCheck = await db
+        .select()
+        .from(studentParents)
+        .where(and(eq(studentParents.studentId, student.id), eq(studentParents.parentId, req.currentUser!.linkedEntityId)))
+        .limit(1);
+      if (linkCheck.length === 0) {
+        return res.status(403).json({ error: 'Access denied to this student profile.' });
+      }
+    }
     const [gradeRows, sectionRows, spRows, stInvoices, stPayments, stResults, stAtt] = await Promise.all([
       db.select().from(grades).where(eq(grades.id, student.gradeId)).limit(1),
       db.select().from(sections).where(eq(sections.id, student.sectionId)).limit(1),
@@ -475,6 +486,54 @@ router.patch('/students/:id', requireAuth, requireSchool, requireRoles(['OWNER',
   } catch (error) {
     console.error('Error updating student:', error);
     res.status(500).json({ error: 'Failed to update student record.' });
+  }
+});
+
+router.post('/students/promote', requireAuth, requireSchool, requireRoles(['OWNER', 'ADMIN', 'SUPER_ADMIN']), async (req: AuthRequest, res) => {
+  const schoolId = req.currentUser!.schoolId!;
+  const parsed = z.object({
+    studentIds: z.array(z.number().int().positive()).min(1),
+    targetAction: z.enum(['PROMOTE', 'GRADUATE']),
+    targetGradeId: z.number().int().positive().optional(),
+    targetSectionId: z.number().int().positive().optional(),
+  }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid bulk promotion payload.' });
+
+  const d = parsed.data;
+  if (d.targetAction === 'PROMOTE' && (!d.targetGradeId || !d.targetSectionId)) {
+    return res.status(400).json({ error: 'Target grade and section are required for promotion.' });
+  }
+
+  try {
+    let updatedCount = 0;
+    for (const sid of d.studentIds) {
+      const patch =
+        d.targetAction === 'GRADUATE'
+          ? { status: 'GRADUATED' }
+          : { gradeId: d.targetGradeId!, sectionId: d.targetSectionId!, status: 'ACTIVE' };
+      const [upd] = await db
+        .update(students)
+        .set(patch)
+        .where(and(eq(students.id, sid), eq(students.schoolId, schoolId)))
+        .returning();
+      if (upd) updatedCount += 1;
+    }
+
+    await recordAuditLog({
+      schoolId,
+      userId: req.currentUser!.id,
+      userEmail: req.currentUser!.email,
+      userRole: req.currentUser!.role,
+      action: d.targetAction === 'GRADUATE' ? 'BULK_GRADUATE_STUDENTS' : 'BULK_PROMOTE_STUDENTS',
+      entityType: 'STUDENT',
+      entityId: d.studentIds.join(','),
+      details: `${d.targetAction} applied to ${updatedCount} students`,
+    });
+
+    res.json({ ok: true, updatedCount });
+  } catch (error) {
+    console.error('Error promoting students:', error);
+    res.status(500).json({ error: 'Failed to process bulk promotion.' });
   }
 });
 

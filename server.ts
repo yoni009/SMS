@@ -7,6 +7,7 @@ import coreRoutes from './src/routes/core.ts';
 import studentRoutes from './src/routes/students.ts';
 import financeRoutes from './src/routes/finance.ts';
 import operationsRoutes from './src/routes/operations.ts';
+import campusRoutes from './src/routes/campus.ts';
 
 dotenv.config();
 
@@ -53,6 +54,7 @@ async function startServer() {
   app.use('/api', studentRoutes);
   app.use('/api', financeRoutes);
   app.use('/api', operationsRoutes);
+  app.use('/api', campusRoutes);
 
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');

@@ -20,6 +20,11 @@ import {
   Wallet,
   CheckCircle2,
   Building2,
+  UserPlus,
+  BookOpen,
+  Bus,
+  HeartPulse,
+  ClipboardList,
 } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { formatETB, formatCompactETB, Locale, t } from '../lib/i18n';
@@ -60,6 +65,13 @@ interface OverviewResponse {
   cashFlowTrend: Array<{ month: string; revenueEtb: number; expenseEtb: number }>;
   lowStockCount: number;
   overdueInvoiceCount: number;
+  campusMetrics?: {
+    pendingAdmissions: number;
+    activeLibraryLoans: number;
+    transportRiders: number;
+    clinicVisitsToday: number;
+    openPurchaseOrders: number;
+  };
 }
 
 const CHART_COLORS = ['#0066FF', '#00B4FF', '#3B82F6', '#60A5FA', '#0284C7', '#1D4ED8'];
@@ -313,6 +325,73 @@ export function OverviewDashboard({
           </button>
         ))}
       </div>
+
+      {/* Campus Operations Strip */}
+      {data.campusMetrics && (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+          {[
+            {
+              label: 'Pending Admissions',
+              value: data.campusMetrics.pendingAdmissions,
+              sub: 'Review applicants',
+              tab: 'admissions',
+              icon: UserPlus,
+            },
+            {
+              label: 'Active Library Loans',
+              value: data.campusMetrics.activeLibraryLoans,
+              sub: 'Circulation desk',
+              tab: 'library',
+              icon: BookOpen,
+            },
+            {
+              label: 'Bus Route Riders',
+              value: data.campusMetrics.transportRiders,
+              sub: 'Fleet roster',
+              tab: 'transport',
+              icon: Bus,
+            },
+            {
+              label: 'Clinic Visits Today',
+              value: data.campusMetrics.clinicVisitsToday,
+              sub: 'Infirmary & care',
+              tab: 'studentCare',
+              icon: HeartPulse,
+            },
+            {
+              label: 'Open Purchase Orders',
+              value: data.campusMetrics.openPurchaseOrders,
+              sub: 'Vendor procurement',
+              tab: 'suppliers',
+              icon: ClipboardList,
+            },
+          ].map((tile) => {
+            const Icon = tile.icon;
+            return (
+              <button
+                key={tile.label}
+                type="button"
+                onClick={() => onNavigate(tile.tab)}
+                className="erp-card-interactive p-4 text-left flex items-center justify-between gap-3 cursor-pointer"
+              >
+                <div className="min-w-0">
+                  <div className="text-[11px] font-medium text-slate-500 truncate">{tile.label}</div>
+                  <div className="text-xl font-bold font-mono tabular-nums text-slate-900 mt-1">
+                    {tile.value}
+                  </div>
+                  <div className="text-[11px] font-semibold text-[#0066FF] mt-1 flex items-center gap-0.5 truncate">
+                    <span>{tile.sub}</span>
+                    <ArrowUpRight className="w-3 h-3 shrink-0" />
+                  </div>
+                </div>
+                <div className="w-9 h-9 rounded-lg bg-[#EEF5FF] border border-[#DCEBFF] flex items-center justify-center text-[#0066FF] shrink-0">
+                  <Icon className="w-4 h-4" />
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Charts Row */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">

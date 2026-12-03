@@ -37,6 +37,18 @@ import {
   studentAttendance,
   notifications,
   notificationPreferences,
+  admissions,
+  homeworkAssignments,
+  homeworkSubmissions,
+  schoolEvents,
+  libraryBooks,
+  libraryLoans,
+  transportRoutes,
+  transportAssignments,
+  clinicVisits,
+  behaviorRecords,
+  purchaseOrders,
+  purchaseOrderItems,
 } from './schema.ts';
 import {
   DEFAULT_ETHIOPIAN_TAX_BRACKETS,
@@ -955,6 +967,371 @@ export async function seedDemoSchoolForUser(userId: number): Promise<{ schoolId:
         title: 'Semester II Academic Calendar & Fee Window Open',
         message: 'Parents may settle Semester II tuition balances online using their child’s Student ID via Telebirr, CBE Birr, or Chapa.',
         isRead: false,
+      },
+    ]);
+
+    // Admissions Pipeline
+    await db.insert(admissions).values([
+      {
+        schoolId: school.id,
+        academicYearId: ay.id,
+        applicationNumber: 'APP-2026-001',
+        applicantName: 'Mikias Yared Tadesse',
+        applicantNameAmharic: 'ሚኪያስ ያሬድ ታደሰ',
+        dateOfBirth: '2011-05-14',
+        gender: 'MALE',
+        appliedGradeId: g9.id,
+        previousSchool: 'St. Joseph School Addis',
+        guardianName: 'Ato Yared Tadesse',
+        guardianPhone: '+251 911 440 201',
+        guardianEmail: 'yared.t@parent.et',
+        entranceScore: 88,
+        documentsVerified: true,
+        status: 'ACCEPTED',
+        interviewDate: '2026-08-18',
+        notes: 'Strong mathematics & English assessment result.',
+      },
+      {
+        schoolId: school.id,
+        academicYearId: ay.id,
+        applicationNumber: 'APP-2026-002',
+        applicantName: 'Soliyana Ermias Bekele',
+        applicantNameAmharic: 'ሶሊያና ኤርሚያስ በቀለ',
+        dateOfBirth: '2010-09-21',
+        gender: 'FEMALE',
+        appliedGradeId: g10.id,
+        previousSchool: 'Sandford International',
+        guardianName: 'W/ro Tigist Bekele',
+        guardianPhone: '+251 911 440 202',
+        guardianEmail: 'tigist.b@parent.et',
+        entranceScore: null,
+        documentsVerified: true,
+        status: 'TEST_SCHEDULED',
+        interviewDate: '2026-12-18',
+        notes: 'Transcripts verified; entrance placement scheduled.',
+      },
+      {
+        schoolId: school.id,
+        academicYearId: ay.id,
+        applicationNumber: 'APP-2026-003',
+        applicantName: 'Robel Getachew Haile',
+        applicantNameAmharic: 'ሮቤል ጌታቸው ኃይሌ',
+        dateOfBirth: '2012-03-04',
+        gender: 'MALE',
+        appliedGradeId: g8.id,
+        previousSchool: 'Gibson Youth Academy',
+        guardianName: 'Ato Getachew Haile',
+        guardianPhone: '+251 911 440 203',
+        guardianEmail: '',
+        entranceScore: null,
+        documentsVerified: false,
+        status: 'INQUIRY',
+        interviewDate: '',
+        notes: 'Awaiting birth certificate & Grade 7 report card.',
+      },
+      {
+        schoolId: school.id,
+        academicYearId: ay.id,
+        applicationNumber: 'APP-2026-004',
+        applicantName: 'Mahlet Fikru Desta',
+        applicantNameAmharic: 'ማህሌት ፍቅሩ ደስታ',
+        dateOfBirth: '2009-11-12',
+        gender: 'FEMALE',
+        appliedGradeId: g11.id,
+        previousSchool: 'Nazareth School',
+        guardianName: 'Dr. Fikru Desta',
+        guardianPhone: '+251 911 440 204',
+        guardianEmail: 'fikru.d@parent.et',
+        entranceScore: 76,
+        documentsVerified: true,
+        status: 'WAITLISTED',
+        interviewDate: '2026-08-22',
+        notes: 'Eligible if Natural Science seat opens.',
+      },
+    ]);
+
+    // Homework / LMS Assignments & Submissions
+    const insertedHw = await db
+      .insert(homeworkAssignments)
+      .values([
+        {
+          schoolId: school.id,
+          sectionId: insertedSections[0].id,
+          subjectId: insertedSubjects[0].id,
+          teacherEmployeeId: insertedEmployees[0].id,
+          title: 'Quadratic Equations & Parabola Problem Set #4',
+          instructions: 'Complete exercises 1-15 in Chapter 4 and show full algebraic steps.',
+          dueDate: '2026-12-12',
+          maxPoints: 20,
+          status: 'PUBLISHED',
+        },
+        {
+          schoolId: school.id,
+          sectionId: insertedSections[0].id,
+          subjectId: insertedSubjects[1].id,
+          teacherEmployeeId: insertedEmployees[1].id,
+          title: 'Newtonian Mechanics Lab Report',
+          instructions: 'Submit friction coefficient measurements and error margin chart.',
+          dueDate: '2026-12-15',
+          maxPoints: 25,
+          status: 'PUBLISHED',
+        },
+        {
+          schoolId: school.id,
+          sectionId: insertedSections[0].id,
+          subjectId: insertedSubjects[3].id,
+          teacherEmployeeId: insertedEmployees[2].id,
+          title: 'Persuasive Essay: Sustainable Energy in Ethiopia',
+          instructions: 'Write 600-800 words citing at least two national infrastructure examples.',
+          dueDate: '2026-12-18',
+          maxPoints: 30,
+          status: 'PUBLISHED',
+        },
+      ])
+      .returning();
+
+    const hwSubRows: Array<{
+      schoolId: number;
+      assignmentId: number;
+      studentId: number;
+      status: string;
+      score: number | null;
+      feedback: string;
+    }> = [];
+    for (const hw of insertedHw) {
+      for (let i = 0; i < grade10Students.length; i++) {
+        const st = grade10Students[i];
+        const isGraded = i === 0 || i === 1;
+        hwSubRows.push({
+          schoolId: school.id,
+          assignmentId: hw.id,
+          studentId: st.id,
+          status: isGraded ? 'GRADED' : i === 2 ? 'SUBMITTED' : 'PENDING',
+          score: isGraded ? Math.max(12, hw.maxPoints - i * 2) : null,
+          feedback: isGraded ? 'Clear methodology and neat presentation.' : '',
+        });
+      }
+    }
+    if (hwSubRows.length > 0) {
+      await db.insert(homeworkSubmissions).values(hwSubRows);
+    }
+
+    // Academic Calendar & School Events
+    await db.insert(schoolEvents).values([
+      {
+        schoolId: school.id,
+        title: 'Semester I Parent-Teacher Academic Review',
+        category: 'MEETING',
+        eventDate: '2026-12-14',
+        endDate: '2026-12-14',
+        location: 'Bole Main Auditorium',
+        audience: 'PARENTS',
+        description: 'Review mid-year academic performance, attendance, and scholarship standings.',
+      },
+      {
+        schoolId: school.id,
+        title: 'Ethiopian Christmas (Genna) Holiday',
+        category: 'HOLIDAY',
+        eventDate: '2027-01-07',
+        endDate: '2027-01-07',
+        location: 'All Campuses',
+        audience: 'ALL',
+        description: 'Campus closed for public holiday.',
+      },
+      {
+        schoolId: school.id,
+        title: 'Semester II Midterm Examinations',
+        category: 'EXAM',
+        eventDate: '2026-12-22',
+        endDate: '2026-12-26',
+        location: 'All Exam Halls',
+        audience: 'STUDENTS',
+        description: 'Official midterm assessment week for Grades 8-12.',
+      },
+      {
+        schoolId: school.id,
+        title: 'Annual STEM & Robotics Exhibition',
+        category: 'ACADEMIC',
+        eventDate: '2027-02-18',
+        endDate: '2027-02-19',
+        location: 'CMC Science Block',
+        audience: 'ALL',
+        description: 'Student physics, chemistry, and coding project showcase.',
+      },
+    ]);
+
+    // Library Books & Loans
+    const insertedBooks = await db
+      .insert(libraryBooks)
+      .values([
+        { schoolId: school.id, isbn: '978-0-13-409341-3', accessionCode: 'LIB-0001', title: 'Campbell Biology (12th Edition)', author: 'Lisa A. Urry', category: 'SCIENCE', shelfLocation: 'Sci-B2', totalCopies: 6, availableCopies: 5 },
+        { schoolId: school.id, isbn: '978-99944-0-124-0', accessionCode: 'LIB-0002', title: 'Fikir Eske Mekabir (Amharic Classic)', author: 'Haddis Alemayehu', category: 'AMHARIC', shelfLocation: 'Lit-A1', totalCopies: 10, availableCopies: 9 },
+        { schoolId: school.id, isbn: '978-0-321-98238-4', accessionCode: 'LIB-0003', title: 'University Physics with Modern Physics', author: 'Hugh D. Young', category: 'SCIENCE', shelfLocation: 'Sci-A4', totalCopies: 8, availableCopies: 8 },
+        { schoolId: school.id, isbn: '978-0-262-03384-8', accessionCode: 'LIB-0004', title: 'Introduction to Algorithms', author: 'Thomas H. Cormen', category: 'REFERENCE', shelfLocation: 'ICT-C1', totalCopies: 4, availableCopies: 4 },
+      ])
+      .returning();
+
+    await db.insert(libraryLoans).values([
+      {
+        schoolId: school.id,
+        bookId: insertedBooks[0].id,
+        studentId: insertedStudents[0].id,
+        issuedDate: '2026-11-10',
+        dueDate: '2026-11-24',
+        status: 'ISSUED',
+        fineCents: 0,
+        issuedByUserId: userId,
+      },
+      {
+        schoolId: school.id,
+        bookId: insertedBooks[1].id,
+        studentId: insertedStudents[3].id,
+        issuedDate: todayStr,
+        dueDate: '2026-12-28',
+        status: 'ISSUED',
+        fineCents: 0,
+        issuedByUserId: userId,
+      },
+    ]);
+
+    // Transport Routes & Student Rider Assignments
+    const insertedRoutes = await db
+      .insert(transportRoutes)
+      .values([
+        { schoolId: school.id, routeCode: 'BUS-01', routeName: 'Bole Medhanialem -> Atlas -> Campus', vehiclePlate: 'AA-3-44821', driverName: 'Ato Girma Teshome', driverPhone: '+251 911 301 401', stopsSummary: 'Bole Brass, Medhanialem, Atlas Junction, Main Gate', capacity: 32, monthlyFeeCents: 220000, status: 'ACTIVE' },
+        { schoolId: school.id, routeCode: 'BUS-02', routeName: 'CMC -> Ayat -> Hayat -> Campus', vehiclePlate: 'AA-3-51209', driverName: 'Ato Dereje Abebe', driverPhone: '+251 911 301 402', stopsSummary: 'Ayat Zone 2, CMC Michael, Salite Mihret, Main Gate', capacity: 35, monthlyFeeCents: 250000, status: 'ACTIVE' },
+        { schoolId: school.id, routeCode: 'BUS-03', routeName: 'Sarbet -> Bisrate Gabriel -> Kazanchis', vehiclePlate: 'AA-3-38910', driverName: 'Ato Tarekegn Lemma', driverPhone: '+251 911 301 403', stopsSummary: 'Sarbet, Bisrate Gabriel, Mexico, Kazanchis, Main Gate', capacity: 28, monthlyFeeCents: 240000, status: 'ACTIVE' },
+      ])
+      .returning();
+
+    await db.insert(transportAssignments).values([
+      { schoolId: school.id, routeId: insertedRoutes[0].id, studentId: insertedStudents[0].id, pickupStop: 'Atlas Junction', tripType: 'ROUND_TRIP', status: 'ACTIVE' },
+      { schoolId: school.id, routeId: insertedRoutes[0].id, studentId: insertedStudents[1].id, pickupStop: 'Bole Medhanialem', tripType: 'ROUND_TRIP', status: 'ACTIVE' },
+      { schoolId: school.id, routeId: insertedRoutes[1].id, studentId: insertedStudents[3].id, pickupStop: 'CMC Michael', tripType: 'ROUND_TRIP', status: 'ACTIVE' },
+      { schoolId: school.id, routeId: insertedRoutes[2].id, studentId: insertedStudents[6].id, pickupStop: 'Sarbet', tripType: 'MORNING_ONLY', status: 'ACTIVE' },
+    ]);
+
+    // Student Clinic Visits & Behavior Logs
+    await db.insert(clinicVisits).values([
+      {
+        schoolId: school.id,
+        studentId: insertedStudents[2].id,
+        visitDate: todayStr,
+        symptoms: 'Mild tension headache after PE',
+        temperatureC: '36.7',
+        treatmentGiven: 'Hydration & 30-minute infirmary rest',
+        disposition: 'RETURNED_TO_CLASS',
+        parentNotified: false,
+        recordedByUserId: userId,
+      },
+      {
+        schoolId: school.id,
+        studentId: insertedStudents[7].id,
+        visitDate: '2026-11-29',
+        symptoms: 'Seasonal flu symptoms & mild fever',
+        temperatureC: '38.1',
+        treatmentGiven: 'Paracetamol 500mg, cold compress, parent pickup arranged',
+        disposition: 'SENT_HOME',
+        parentNotified: true,
+        recordedByUserId: userId,
+      },
+    ]);
+
+    await db.insert(behaviorRecords).values([
+      {
+        schoolId: school.id,
+        studentId: insertedStudents[1].id,
+        recordDate: todayStr,
+        recordType: 'MERIT',
+        category: 'ACADEMIC_HONOR',
+        points: 10,
+        description: '1st Place in National Science Olympiad Regional Qualifier',
+        actionTaken: 'Certificate awarded at morning assembly',
+        parentNotified: true,
+        recordedByUserId: userId,
+      },
+      {
+        schoolId: school.id,
+        studentId: insertedStudents[0].id,
+        recordDate: '2026-11-26',
+        recordType: 'MERIT',
+        category: 'LEADERSHIP',
+        points: 5,
+        description: 'Organized Grade 10 peer tutoring club for Mathematics',
+        actionTaken: 'Added to student leadership honor roll',
+        parentNotified: false,
+        recordedByUserId: userId,
+      },
+      {
+        schoolId: school.id,
+        studentId: insertedStudents[3].id,
+        recordDate: '2026-11-25',
+        recordType: 'WARNING',
+        category: 'ATTENDANCE',
+        points: -2,
+        description: 'Repeated tardiness to first-period Physics class (3 times)',
+        actionTaken: 'Counselor warning & guardian SMS notification',
+        parentNotified: true,
+        recordedByUserId: userId,
+      },
+    ]);
+
+    // Procurement Purchase Orders
+    const [po1, po2] = await db
+      .insert(purchaseOrders)
+      .values([
+        {
+          schoolId: school.id,
+          poNumber: 'PO-2026-0001',
+          supplierId: insertedSuppliers[0].id,
+          orderDate: '2026-11-24',
+          expectedDate: '2026-12-08',
+          status: 'APPROVED',
+          totalCents: 2290000,
+          notes: 'Replenish low-stock exercise books and out-of-stock whiteboard markers',
+          createdByUserId: userId,
+        },
+        {
+          schoolId: school.id,
+          poNumber: 'PO-2026-0002',
+          supplierId: insertedSuppliers[1].id,
+          orderDate: todayStr,
+          expectedDate: '2026-12-18',
+          status: 'DRAFT',
+          totalCents: 2500000,
+          notes: '2 additional compound microscopes for CMC Science Lab',
+          createdByUserId: userId,
+        },
+      ])
+      .returning();
+
+    await db.insert(purchaseOrderItems).values([
+      {
+        schoolId: school.id,
+        purchaseOrderId: po1.id,
+        inventoryItemId: invItems[1].id,
+        description: 'Sinarline Exercise Books (50-Pack)',
+        quantity: 10,
+        unitCostCents: 145000,
+        lineTotalCents: 1450000,
+      },
+      {
+        schoolId: school.id,
+        purchaseOrderId: po1.id,
+        inventoryItemId: invItems[5].id,
+        description: 'Whiteboard Markers (Box of 12)',
+        quantity: 20,
+        unitCostCents: 42000,
+        lineTotalCents: 840000,
+      },
+      {
+        schoolId: school.id,
+        purchaseOrderId: po2.id,
+        inventoryItemId: invItems[4].id,
+        description: 'Digital Compound Microscope',
+        quantity: 2,
+        unitCostCents: 1250000,
+        lineTotalCents: 2500000,
       },
     ]);
 

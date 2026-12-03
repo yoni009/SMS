@@ -747,3 +747,253 @@ export const auditLogs = pgTable('audit_logs', {
   details: text('details').default(''),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
+
+// ========================
+// ADMISSIONS PIPELINE
+// ========================
+export const admissions = pgTable('admissions', {
+  id: serial('id').primaryKey(),
+  schoolId: integer('school_id')
+    .references(() => schools.id)
+    .notNull(),
+  academicYearId: integer('academic_year_id').references(() => academicYears.id),
+  applicationNumber: text('application_number').notNull(),
+  applicantName: text('applicant_name').notNull(),
+  applicantNameAmharic: text('applicant_name_amharic').default(''),
+  dateOfBirth: text('date_of_birth').notNull(),
+  gender: text('gender').notNull(), // MALE | FEMALE
+  appliedGradeId: integer('applied_grade_id')
+    .references(() => grades.id)
+    .notNull(),
+  previousSchool: text('previous_school').default(''),
+  guardianName: text('guardian_name').notNull(),
+  guardianPhone: text('guardian_phone').notNull(),
+  guardianEmail: text('guardian_email').default(''),
+  entranceScore: doublePrecision('entrance_score'),
+  documentsVerified: boolean('documents_verified').notNull().default(false),
+  status: text('status').notNull().default('INQUIRY'), // INQUIRY | TEST_SCHEDULED | ACCEPTED | WAITLISTED | REJECTED | ENROLLED
+  interviewDate: text('interview_date').default(''),
+  notes: text('notes').default(''),
+  enrolledStudentId: integer('enrolled_student_id').references(() => students.id),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+}, (t) => [
+  uniqueIndex('admissions_school_appnum_idx').on(t.schoolId, t.applicationNumber),
+]);
+
+// ========================
+// HOMEWORK / LMS & ACADEMIC CALENDAR
+// ========================
+export const homeworkAssignments = pgTable('homework_assignments', {
+  id: serial('id').primaryKey(),
+  schoolId: integer('school_id')
+    .references(() => schools.id)
+    .notNull(),
+  sectionId: integer('section_id')
+    .references(() => sections.id)
+    .notNull(),
+  subjectId: integer('subject_id')
+    .references(() => subjects.id)
+    .notNull(),
+  teacherEmployeeId: integer('teacher_employee_id').references(() => employees.id),
+  title: text('title').notNull(),
+  instructions: text('instructions').default(''),
+  dueDate: text('due_date').notNull(),
+  maxPoints: integer('max_points').notNull().default(20),
+  status: text('status').notNull().default('PUBLISHED'), // PUBLISHED | CLOSED
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
+export const homeworkSubmissions = pgTable('homework_submissions', {
+  id: serial('id').primaryKey(),
+  schoolId: integer('school_id')
+    .references(() => schools.id)
+    .notNull(),
+  assignmentId: integer('assignment_id')
+    .references(() => homeworkAssignments.id)
+    .notNull(),
+  studentId: integer('student_id')
+    .references(() => students.id)
+    .notNull(),
+  status: text('status').notNull().default('PENDING'), // PENDING | SUBMITTED | GRADED | LATE
+  score: doublePrecision('score'),
+  feedback: text('feedback').default(''),
+  submittedAt: timestamp('submitted_at'),
+}, (t) => [
+  uniqueIndex('hw_sub_unique_idx').on(t.assignmentId, t.studentId),
+]);
+
+export const schoolEvents = pgTable('school_events', {
+  id: serial('id').primaryKey(),
+  schoolId: integer('school_id')
+    .references(() => schools.id)
+    .notNull(),
+  title: text('title').notNull(),
+  category: text('category').notNull().default('ACADEMIC'), // ACADEMIC | EXAM | HOLIDAY | MEETING | FINANCE
+  eventDate: text('event_date').notNull(),
+  endDate: text('end_date').default(''),
+  location: text('location').default('Main Campus'),
+  audience: text('audience').notNull().default('ALL'), // ALL | PARENTS | TEACHERS | STUDENTS
+  description: text('description').default(''),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
+// ========================
+// LIBRARY MANAGEMENT
+// ========================
+export const libraryBooks = pgTable('library_books', {
+  id: serial('id').primaryKey(),
+  schoolId: integer('school_id')
+    .references(() => schools.id)
+    .notNull(),
+  isbn: text('isbn').default(''),
+  accessionCode: text('accession_code').notNull(),
+  title: text('title').notNull(),
+  author: text('author').notNull(),
+  category: text('category').notNull().default('TEXTBOOK'), // TEXTBOOK | SCIENCE | LITERATURE | REFERENCE | AMHARIC
+  shelfLocation: text('shelf_location').default('Shelf A1'),
+  totalCopies: integer('total_copies').notNull().default(1),
+  availableCopies: integer('available_copies').notNull().default(1),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+}, (t) => [
+  uniqueIndex('lib_book_school_code_idx').on(t.schoolId, t.accessionCode),
+]);
+
+export const libraryLoans = pgTable('library_loans', {
+  id: serial('id').primaryKey(),
+  schoolId: integer('school_id')
+    .references(() => schools.id)
+    .notNull(),
+  bookId: integer('book_id')
+    .references(() => libraryBooks.id)
+    .notNull(),
+  studentId: integer('student_id')
+    .references(() => students.id)
+    .notNull(),
+  issuedDate: text('issued_date').notNull(),
+  dueDate: text('due_date').notNull(),
+  returnedDate: text('returned_date'),
+  fineCents: bigint('fine_cents', { mode: 'number' }).notNull().default(0),
+  status: text('status').notNull().default('ISSUED'), // ISSUED | RETURNED | OVERDUE
+  issuedByUserId: integer('issued_by_user_id').references(() => users.id),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
+// ========================
+// SCHOOL TRANSPORT & FLEET
+// ========================
+export const transportRoutes = pgTable('transport_routes', {
+  id: serial('id').primaryKey(),
+  schoolId: integer('school_id')
+    .references(() => schools.id)
+    .notNull(),
+  routeCode: text('route_code').notNull(),
+  routeName: text('route_name').notNull(),
+  vehiclePlate: text('vehicle_plate').notNull(),
+  driverName: text('driver_name').notNull(),
+  driverPhone: text('driver_phone').notNull(),
+  stopsSummary: text('stops_summary').notNull(),
+  capacity: integer('capacity').notNull().default(30),
+  monthlyFeeCents: bigint('monthly_fee_cents', { mode: 'number' }).notNull().default(0),
+  status: text('status').notNull().default('ACTIVE'), // ACTIVE | MAINTENANCE
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+}, (t) => [
+  uniqueIndex('transport_route_code_idx').on(t.schoolId, t.routeCode),
+]);
+
+export const transportAssignments = pgTable('transport_assignments', {
+  id: serial('id').primaryKey(),
+  schoolId: integer('school_id')
+    .references(() => schools.id)
+    .notNull(),
+  routeId: integer('route_id')
+    .references(() => transportRoutes.id)
+    .notNull(),
+  studentId: integer('student_id')
+    .references(() => students.id)
+    .notNull(),
+  pickupStop: text('pickup_stop').notNull(),
+  tripType: text('trip_type').notNull().default('ROUND_TRIP'), // ROUND_TRIP | MORNING_ONLY | AFTERNOON_ONLY
+  status: text('status').notNull().default('ACTIVE'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+}, (t) => [
+  uniqueIndex('transport_student_unique_idx').on(t.schoolId, t.studentId),
+]);
+
+// ========================
+// STUDENT HEALTH CLINIC & BEHAVIOR / DISCIPLINE
+// ========================
+export const clinicVisits = pgTable('clinic_visits', {
+  id: serial('id').primaryKey(),
+  schoolId: integer('school_id')
+    .references(() => schools.id)
+    .notNull(),
+  studentId: integer('student_id')
+    .references(() => students.id)
+    .notNull(),
+  visitDate: text('visit_date').notNull(),
+  symptoms: text('symptoms').notNull(),
+  temperatureC: text('temperature_c').default('36.8'),
+  treatmentGiven: text('treatment_given').notNull(),
+  disposition: text('disposition').notNull().default('RETURNED_TO_CLASS'), // RETURNED_TO_CLASS | RESTING_IN_CLINIC | SENT_HOME | REFERRED
+  parentNotified: boolean('parent_notified').notNull().default(false),
+  recordedByUserId: integer('recorded_by_user_id').references(() => users.id),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
+export const behaviorRecords = pgTable('behavior_records', {
+  id: serial('id').primaryKey(),
+  schoolId: integer('school_id')
+    .references(() => schools.id)
+    .notNull(),
+  studentId: integer('student_id')
+    .references(() => students.id)
+    .notNull(),
+  recordDate: text('record_date').notNull(),
+  recordType: text('record_type').notNull(), // MERIT | WARNING | DETENTION | PARENT_CONFERENCE
+  category: text('category').notNull(), // LEADERSHIP | ATTENDANCE | CONDUCT | ACADEMIC_HONOR
+  points: integer('points').notNull().default(0),
+  description: text('description').notNull(),
+  actionTaken: text('action_taken').default(''),
+  parentNotified: boolean('parent_notified').notNull().default(false),
+  recordedByUserId: integer('recorded_by_user_id').references(() => users.id),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
+// ========================
+// PROCUREMENT & PURCHASE ORDERS
+// ========================
+export const purchaseOrders = pgTable('purchase_orders', {
+  id: serial('id').primaryKey(),
+  schoolId: integer('school_id')
+    .references(() => schools.id)
+    .notNull(),
+  poNumber: text('po_number').notNull(),
+  supplierId: integer('supplier_id')
+    .references(() => suppliers.id)
+    .notNull(),
+  orderDate: text('order_date').notNull(),
+  expectedDate: text('expected_date').default(''),
+  status: text('status').notNull().default('DRAFT'), // DRAFT | APPROVED | RECEIVED | CANCELLED
+  totalCents: bigint('total_cents', { mode: 'number' }).notNull().default(0),
+  notes: text('notes').default(''),
+  createdByUserId: integer('created_by_user_id').references(() => users.id),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+}, (t) => [
+  uniqueIndex('po_school_num_idx').on(t.schoolId, t.poNumber),
+]);
+
+export const purchaseOrderItems = pgTable('purchase_order_items', {
+  id: serial('id').primaryKey(),
+  schoolId: integer('school_id')
+    .references(() => schools.id)
+    .notNull(),
+  purchaseOrderId: integer('purchase_order_id')
+    .references(() => purchaseOrders.id)
+    .notNull(),
+  inventoryItemId: integer('inventory_item_id').references(() => inventoryItems.id),
+  description: text('description').notNull(),
+  quantity: integer('quantity').notNull(),
+  unitCostCents: bigint('unit_cost_cents', { mode: 'number' }).notNull(),
+  lineTotalCents: bigint('line_total_cents', { mode: 'number' }).notNull(),
+});
+

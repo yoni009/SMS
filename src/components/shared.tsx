@@ -13,11 +13,11 @@ import {
 export function StatusLabel({ status }: { status: string }) {
   const s = (status || '').toUpperCase();
   let cls = 'text-slate-700 bg-slate-100/80 border-slate-200';
-  if (['PAID', 'VERIFIED', 'ACTIVE', 'PRESENT', 'APPROVED', 'IN_STOCK', 'COMPLETED'].includes(s)) {
+  if (['PAID', 'VERIFIED', 'ACTIVE', 'PRESENT', 'APPROVED', 'IN_STOCK', 'COMPLETED', 'ACCEPTED', 'ENROLLED', 'RETURNED', 'RECEIVED', 'MERIT', 'RETURNED_TO_CLASS', 'GRADED', 'PUBLISHED'].includes(s)) {
     cls = 'text-[#0052CC] bg-[#EEF5FF] border-[#BFDBFE]';
-  } else if (['PARTIALLY_PAID', 'PARTIAL', 'LATE', 'PENDING', 'LOW_STOCK', 'REVIEWED', 'DRAFT', 'HALF_DAY', 'ON_LEAVE', 'EXCUSED'].includes(s)) {
+  } else if (['PARTIALLY_PAID', 'PARTIAL', 'LATE', 'PENDING', 'LOW_STOCK', 'REVIEWED', 'DRAFT', 'HALF_DAY', 'ON_LEAVE', 'EXCUSED', 'TEST_SCHEDULED', 'INQUIRY', 'WAITLISTED', 'ISSUED', 'RESTING_IN_CLINIC', 'WARNING', 'SUBMITTED', 'PAYABLE', 'PARENT_CONFERENCE'].includes(s)) {
     cls = 'text-amber-800 bg-amber-50 border-amber-200/80';
-  } else if (['OVERDUE', 'UNPAID', 'FAILED', 'ABSENT', 'OUT_OF_STOCK', 'SUSPENDED', 'REJECTED', 'WITHDRAWN', 'TERMINATED', 'REFUNDED'].includes(s)) {
+  } else if (['OVERDUE', 'UNPAID', 'FAILED', 'ABSENT', 'OUT_OF_STOCK', 'SUSPENDED', 'REJECTED', 'WITHDRAWN', 'TERMINATED', 'REFUNDED', 'DETENTION', 'SENT_HOME', 'REFERRED', 'CANCELLED'].includes(s)) {
     cls = 'text-rose-700 bg-rose-50 border-rose-200/80';
   } else if (['WAIVED', 'TRANSFERRED', 'GRADUATED'].includes(s)) {
     cls = 'text-sky-700 bg-sky-50 border-sky-200/80';

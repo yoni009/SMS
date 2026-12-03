@@ -6,6 +6,11 @@ import {
   PackageX,
   Plus,
   Printer,
+  ClipboardList,
+  CreditCard,
+  CheckCircle2,
+  XCircle,
+  Trash2,
 } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { formatETB } from '../lib/i18n';
@@ -63,6 +68,19 @@ export function InventoryExpensesAccountingModule({
     status: string;
   }>>([]);
 
+  const [purchaseOrders, setPurchaseOrders] = useState<Array<{
+    id: number;
+    poNumber: string;
+    supplierId: number;
+    supplierName: string;
+    orderDate: string;
+    expectedDate: string;
+    status: string;
+    totalCents: number;
+    notes: string;
+    items: Array<{ id: number; inventoryItemId: number | null; description: string; quantity: number; unitCostCents: number; lineTotalCents: number }>;
+  }>>([]);
+
   const [expData, setExpData] = useState<{
     expenses: Array<{
       id: number;
@@ -106,6 +124,15 @@ export function InventoryExpensesAccountingModule({
   const [showAddInv, setShowAddInv] = useState(false);
   const [showAddExp, setShowAddExp] = useState(false);
   const [showAddSup, setShowAddSup] = useState(false);
+  const [showNewPo, setShowNewPo] = useState(false);
+  const [paySupplierTarget, setPaySupplierTarget] = useState<{ id: number; name: string; balanceOwedCents: number } | null>(null);
+  const [paySupForm, setPaySupForm] = useState({ amountEtb: 0, reference: 'CBE-TRF-' });
+  const [poForm, setPoForm] = useState({
+    supplierId: '',
+    expectedDate: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
+    notes: '',
+    items: [{ inventoryItemId: '', description: '', quantity: 20, unitCostEtb: 400 }],
+  });
 
   const [invForm, setInvForm] = useState({
     name: '',
@@ -136,16 +163,21 @@ export function InventoryExpensesAccountingModule({
   const load = async () => {
     setLoading(true);
     try {
-      const [invRes, supRes, expRes, accRes] = await Promise.all([
+      const [invRes, supRes, expRes, accRes, poRes] = await Promise.all([
         apiFetch<NonNullable<typeof invData>>('/api/inventory'),
         apiFetch<{ suppliers: typeof suppliers }>('/api/suppliers'),
         apiFetch<NonNullable<typeof expData>>('/api/expenses'),
         apiFetch<NonNullable<typeof acctData>>('/api/accounting/statements'),
+        apiFetch<{ purchaseOrders: typeof purchaseOrders }>('/api/purchase-orders').catch(() => ({ purchaseOrders: [] })),
       ]);
       setInvData(invRes);
       setSuppliers(supRes.suppliers);
       setExpData(expRes);
       setAcctData(accRes);
+      setPurchaseOrders(poRes.purchaseOrders);
+      if (supRes.suppliers.length > 0 && !poForm.supplierId) {
+        setPoForm((prev) => ({ ...prev, supplierId: String(supRes.suppliers[0].id) }));
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to load financial & stock modules.');
     } finally {
@@ -217,6 +249,67 @@ export function InventoryExpensesAccountingModule({
       await load();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to add supplier.');
+    }
+  };
+
+  const handleSettleSupplier = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!paySupplierTarget) return;
+    try {
+      await apiFetch(`/api/suppliers/${paySupplierTarget.id}/pay`, {
+        method: 'POST',
+        body: JSON.stringify({
+          amountEtb: Number(paySupForm.amountEtb),
+          reference: paySupForm.reference,
+        }),
+      });
+      setPaySupplierTarget(null);
+      setNotice('Supplier payable settled (Dr 2010 Accounts Payable / Cr 1010 Cash at Bank).');
+      await load();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to settle payable.');
+    }
+  };
+
+  const handleCreatePo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await apiFetch('/api/purchase-orders', {
+        method: 'POST',
+        body: JSON.stringify({
+          supplierId: Number(poForm.supplierId),
+          expectedDate: poForm.expectedDate,
+          notes: poForm.notes,
+          items: poForm.items.map((it) => ({
+            inventoryItemId: it.inventoryItemId ? Number(it.inventoryItemId) : null,
+            description: it.description,
+            quantity: Number(it.quantity),
+            unitCostEtb: Number(it.unitCostEtb),
+          })),
+        }),
+      });
+      setShowNewPo(false);
+      setNotice('Draft Purchase Order created.');
+      await load();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to create purchase order.');
+    }
+  };
+
+  const handlePoTransition = async (poId: number, status: 'APPROVED' | 'RECEIVED' | 'CANCELLED') => {
+    try {
+      await apiFetch(`/api/purchase-orders/${poId}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      });
+      setNotice(
+        status === 'RECEIVED'
+          ? 'Goods received into inventory, vendor payable updated, and journal entry posted.'
+          : `Purchase Order marked ${status}.`
+      );
+      await load();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Purchase order update failed.');
     }
   };
 
@@ -354,13 +447,19 @@ export function InventoryExpensesAccountingModule({
       {view === 'suppliers' && (
         <>
           <SectionHeader
-            title="Approved Suppliers & Vendor Payables"
-            description="Track Ethiopian publishers, ICT vendors, uniform suppliers, and outstanding payables"
+            title="Approved Suppliers, Procurement & Vendor Payables"
+            description="Track Ethiopian publishers and school vendors, issue purchase orders, receive goods into stock, and settle payables"
             actions={
-              <button type="button" onClick={() => setShowAddSup(true)} className="erp-btn-primary">
-                <Plus className="w-3.5 h-3.5" />
-                <span>Add Supplier</span>
-              </button>
+              <div className="flex items-center gap-2 flex-wrap">
+                <button type="button" onClick={() => setShowNewPo(true)} className="erp-btn-secondary">
+                  <ClipboardList className="w-3.5 h-3.5 text-[#0066FF]" />
+                  <span>Create Purchase Order</span>
+                </button>
+                <button type="button" onClick={() => setShowAddSup(true)} className="erp-btn-primary">
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Supplier</span>
+                </button>
+              </div>
             }
           />
           {suppliers.length === 0 ? (
@@ -377,6 +476,7 @@ export function InventoryExpensesAccountingModule({
                     <th className="erp-th">Contact & TIN</th>
                     <th className="erp-th text-right">Balance Owed</th>
                     <th className="erp-th">Status</th>
+                    <th className="erp-th text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -391,12 +491,113 @@ export function InventoryExpensesAccountingModule({
                         {formatETB(s.balanceOwedCents)}
                       </td>
                       <td className="erp-td"><StatusLabel status={s.status} /></td>
+                      <td className="erp-td text-right whitespace-nowrap">
+                        {s.balanceOwedCents > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPaySupplierTarget({ id: s.id, name: s.name, balanceOwedCents: s.balanceOwedCents });
+                              setPaySupForm({ amountEtb: s.balanceOwedCents / 100, reference: `CBE-TRF-${String(Date.now()).slice(-4)}` });
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#0052CC] bg-[#EEF5FF] border border-[#BFDBFE] rounded-md hover:bg-[#DCEBFF] cursor-pointer"
+                          >
+                            <CreditCard className="w-3 h-3" />
+                            <span>Settle Payable</span>
+                          </button>
+                        ) : (
+                          <span className="text-xs text-slate-400">Settled</span>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           )}
+
+          {/* Procurement Purchase Orders */}
+          <div className="erp-table-wrap">
+            <div className="px-5 py-3.5 border-b border-slate-200/80 bg-[#FAFCFF] flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <ClipboardList className="w-4 h-4 text-[#0066FF]" />
+                <span className="text-sm font-bold text-slate-900">Procurement Purchase Orders</span>
+                <span className="text-xs font-mono text-slate-500">({purchaseOrders.length})</span>
+              </div>
+              <button type="button" onClick={() => setShowNewPo(true)} className="erp-btn-secondary py-1.5 px-3 text-xs">
+                <Plus className="w-3.5 h-3.5 text-[#0066FF]" />
+                <span>New PO</span>
+              </button>
+            </div>
+            {purchaseOrders.length === 0 ? (
+              <EmptyState title="No purchase orders" description="Issue a Purchase Order to restock textbooks, lab equipment, or campus supplies." />
+            ) : (
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr>
+                    <th className="erp-th">PO #</th>
+                    <th className="erp-th">Supplier</th>
+                    <th className="erp-th">Line Items</th>
+                    <th className="erp-th">Order / Expected</th>
+                    <th className="erp-th text-right">Total</th>
+                    <th className="erp-th">Status</th>
+                    <th className="erp-th text-right">Workflow</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {purchaseOrders.map((po) => (
+                    <tr key={po.id} className="hover:bg-[#F8FAFF] transition-colors">
+                      <td className="erp-td font-mono font-semibold text-[#0052CC] whitespace-nowrap">{po.poNumber}</td>
+                      <td className="erp-td font-medium text-slate-900">{po.supplierName}</td>
+                      <td className="erp-td text-xs text-slate-600">
+                        {po.items.map((it) => `${it.description} (×${it.quantity})`).join(', ')}
+                      </td>
+                      <td className="erp-td font-mono text-xs text-slate-500 whitespace-nowrap">
+                        {po.orderDate}{po.expectedDate ? ` → ${po.expectedDate}` : ''}
+                      </td>
+                      <td className="erp-td text-right font-mono tabular-nums font-bold text-slate-900 whitespace-nowrap">
+                        {formatETB(po.totalCents)}
+                      </td>
+                      <td className="erp-td"><StatusLabel status={po.status} /></td>
+                      <td className="erp-td text-right space-x-1.5 whitespace-nowrap">
+                        {po.status === 'DRAFT' && (
+                          <button
+                            type="button"
+                            onClick={() => handlePoTransition(po.id, 'APPROVED')}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#0052CC] bg-[#EEF5FF] border border-[#BFDBFE] rounded-md hover:bg-[#DCEBFF] cursor-pointer"
+                          >
+                            <CheckCircle2 className="w-3 h-3" />
+                            <span>Approve</span>
+                          </button>
+                        )}
+                        {(po.status === 'DRAFT' || po.status === 'APPROVED') && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handlePoTransition(po.id, 'RECEIVED')}
+                              className="px-2.5 py-1 text-xs font-semibold text-white bg-[#0066FF] rounded-md hover:bg-[#0052CC] cursor-pointer"
+                            >
+                              Receive into Stock
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handlePoTransition(po.id, 'CANCELLED')}
+                              className="p-1 text-rose-600 hover:bg-rose-50 rounded cursor-pointer align-middle"
+                              title="Cancel PO"
+                            >
+                              <XCircle className="w-3.5 h-3.5" />
+                            </button>
+                          </>
+                        )}
+                        {(po.status === 'RECEIVED' || po.status === 'CANCELLED') && (
+                          <span className="text-xs text-slate-400">Closed</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
         </>
       )}
 
@@ -715,6 +916,186 @@ export function InventoryExpensesAccountingModule({
           <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
             <button type="button" onClick={() => setShowAddSup(false)} className="erp-btn-secondary">Cancel</button>
             <button type="submit" className="erp-btn-primary">Save Supplier</button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Settle Supplier Payable Modal */}
+      <Modal
+        open={Boolean(paySupplierTarget)}
+        onClose={() => setPaySupplierTarget(null)}
+        title="Settle Vendor Payable"
+        subtitle={paySupplierTarget ? `${paySupplierTarget.name} · Owed: ${formatETB(paySupplierTarget.balanceOwedCents)}` : ''}
+      >
+        {paySupplierTarget && (
+          <form onSubmit={handleSettleSupplier} className="space-y-3.5 text-xs">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Settlement Amount (ETB)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min={1}
+                  max={paySupplierTarget.balanceOwedCents / 100}
+                  required
+                  value={paySupForm.amountEtb}
+                  onChange={(e) => setPaySupForm({ ...paySupForm, amountEtb: Number(e.target.value) })}
+                  className="erp-input font-mono font-bold"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Bank / Transfer Ref</label>
+                <input
+                  required
+                  value={paySupForm.reference}
+                  onChange={(e) => setPaySupForm({ ...paySupForm, reference: e.target.value })}
+                  className="erp-input font-mono"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <button type="button" onClick={() => setPaySupplierTarget(null)} className="erp-btn-secondary">Cancel</button>
+              <button type="submit" className="erp-btn-primary">Confirm Settlement</button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      {/* Create Purchase Order Modal */}
+      <Modal open={showNewPo} onClose={() => setShowNewPo(false)} title="Create Procurement Purchase Order" wide>
+        <form onSubmit={handleCreatePo} className="space-y-3.5 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Approved Supplier</label>
+              <select
+                required
+                value={poForm.supplierId}
+                onChange={(e) => setPoForm({ ...poForm, supplierId: e.target.value })}
+                className="erp-select w-full"
+              >
+                {suppliers.map((s) => (
+                  <option key={s.id} value={String(s.id)}>{s.name}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Expected Delivery Date</label>
+              <input
+                type="date"
+                value={poForm.expectedDate}
+                onChange={(e) => setPoForm({ ...poForm, expectedDate: e.target.value })}
+                className="erp-input font-mono"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="font-semibold text-slate-700">Order Items (Link Stock Item to auto-increment on receipt)</span>
+              <button
+                type="button"
+                onClick={() =>
+                  setPoForm((prev) => ({
+                    ...prev,
+                    items: [...prev.items, { inventoryItemId: '', description: '', quantity: 10, unitCostEtb: 250 }],
+                  }))
+                }
+                className="text-[#0066FF] font-semibold hover:underline cursor-pointer"
+              >
+                + Add Item
+              </button>
+            </div>
+            {poForm.items.map((item, idx) => (
+              <div key={idx} className="grid grid-cols-12 gap-2 items-center">
+                <select
+                  value={item.inventoryItemId}
+                  onChange={(e) => {
+                    const invId = e.target.value;
+                    const found = invData?.items.find((x) => String(x.id) === invId);
+                    const next = [...poForm.items];
+                    next[idx] = {
+                      ...next[idx],
+                      inventoryItemId: invId,
+                      description: found ? found.name : next[idx].description,
+                      unitCostEtb: found ? found.unitCostCents / 100 : next[idx].unitCostEtb,
+                    };
+                    setPoForm({ ...poForm, items: next });
+                  }}
+                  className="erp-select col-span-4"
+                >
+                  <option value="">Custom Supply Item...</option>
+                  {(invData?.items || []).map((inv) => (
+                    <option key={inv.id} value={String(inv.id)}>{inv.itemCode} · {inv.name}</option>
+                  ))}
+                </select>
+                <input
+                  required
+                  placeholder="Item Description"
+                  value={item.description}
+                  onChange={(e) => {
+                    const next = [...poForm.items];
+                    next[idx] = { ...next[idx], description: e.target.value };
+                    setPoForm({ ...poForm, items: next });
+                  }}
+                  className="erp-input col-span-4"
+                />
+                <input
+                  type="number"
+                  min={1}
+                  required
+                  placeholder="Qty"
+                  value={item.quantity}
+                  onChange={(e) => {
+                    const next = [...poForm.items];
+                    next[idx] = { ...next[idx], quantity: Number(e.target.value) };
+                    setPoForm({ ...poForm, items: next });
+                  }}
+                  className="erp-input font-mono col-span-2"
+                />
+                <input
+                  type="number"
+                  min={1}
+                  required
+                  placeholder="Unit ETB"
+                  value={item.unitCostEtb}
+                  onChange={(e) => {
+                    const next = [...poForm.items];
+                    next[idx] = { ...next[idx], unitCostEtb: Number(e.target.value) };
+                    setPoForm({ ...poForm, items: next });
+                  }}
+                  className="erp-input font-mono col-span-2"
+                />
+                {poForm.items.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPoForm((prev) => ({
+                        ...prev,
+                        items: prev.items.filter((_, i) => i !== idx),
+                      }))
+                    }
+                    className="col-span-12 text-right text-rose-600 text-[11px] hover:underline cursor-pointer"
+                  >
+                    <Trash2 className="w-3 h-3 inline mr-1" />Remove row
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+
+          <div>
+            <label className="block font-semibold text-slate-700 mb-1">PO Notes</label>
+            <input
+              value={poForm.notes}
+              onChange={(e) => setPoForm({ ...poForm, notes: e.target.value })}
+              placeholder="Delivery instructions or term notes..."
+              className="erp-input"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+            <button type="button" onClick={() => setShowNewPo(false)} className="erp-btn-secondary">Cancel</button>
+            <button type="submit" className="erp-btn-primary">Create Purchase Order</button>
           </div>
         </form>
       </Modal>

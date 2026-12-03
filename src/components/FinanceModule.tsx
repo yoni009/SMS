@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CreditCard, Printer, RotateCcw, Search, CheckCircle2, Plus, ShieldCheck } from 'lucide-react';
+import { CreditCard, Printer, RotateCcw, Search, CheckCircle2, Plus, ShieldCheck, FilePlus2, Trash2 } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { formatETB, formatAddisTime } from '../lib/i18n';
 import {
@@ -133,6 +133,15 @@ export function FinanceModule({
   const [providerFilter, setProviderFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [showNewFee, setShowNewFee] = useState(false);
+  const [showIssueInvoice, setShowIssueInvoice] = useState(false);
+  const [studentsList, setStudentsList] = useState<Array<{ id: number; studentCode: string; fullName: string; gradeName: string; status: string }>>([]);
+  const [invoiceForm, setInvoiceForm] = useState({
+    studentId: '',
+    title: 'Term Tuition & Activity Fee',
+    dueDate: '2026-12-30',
+    discountEtb: 0,
+    items: [{ description: 'Tuition Installment', category: 'TUITION', amountEtb: 5000 }],
+  });
   const [feeForm, setFeeForm] = useState({
     name: '',
     category: 'TUITION',
@@ -146,16 +155,22 @@ export function FinanceModule({
   const loadFinance = async () => {
     setLoading(true);
     try {
-      const [pmtRes, invRes, feeRes] = await Promise.all([
+      const [pmtRes, invRes, feeRes, stRes] = await Promise.all([
         apiFetch<{ summary: typeof summary; payments: PaymentRecord[]; providers: ProviderInfo[] }>('/api/payments'),
         apiFetch<{ invoices: typeof invoices }>('/api/invoices'),
         apiFetch<{ feeStructures: typeof feeStructures }>('/api/fee-structures'),
+        apiFetch<{ students: typeof studentsList }>('/api/students').catch(() => ({ students: [] })),
       ]);
       setSummary(pmtRes.summary);
       setPayments(pmtRes.payments);
       setProviders(pmtRes.providers);
       setInvoices(invRes.invoices);
       setFeeStructures(feeRes.feeStructures);
+      const activeSt = stRes.students.filter((s) => s.status === 'ACTIVE');
+      setStudentsList(activeSt);
+      if (activeSt.length > 0 && !invoiceForm.studentId) {
+        setInvoiceForm((f) => ({ ...f, studentId: String(activeSt[0].id) }));
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to load financial data.');
     } finally {
@@ -293,6 +308,32 @@ export function FinanceModule({
       await loadFinance();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to save fee structure.');
+    }
+  };
+
+  const handleIssueInvoice = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg('');
+    try {
+      await apiFetch('/api/invoices', {
+        method: 'POST',
+        body: JSON.stringify({
+          studentId: Number(invoiceForm.studentId),
+          title: invoiceForm.title,
+          dueDate: invoiceForm.dueDate,
+          discountEtb: Number(invoiceForm.discountEtb) || 0,
+          items: invoiceForm.items.map((it) => ({
+            description: it.description,
+            category: it.category,
+            amountEtb: Number(it.amountEtb),
+          })),
+        }),
+      });
+      setShowIssueInvoice(false);
+      setNotice('Custom student invoice issued and posted to Accounts Receivable (1100).');
+      await loadFinance();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to issue student invoice.');
     }
   };
 
@@ -651,10 +692,16 @@ export function FinanceModule({
             title="Fee Structures & Student Invoices"
             description="Configurable Ethiopian Birr fee schedules, scholarship waivers, and live invoice balances"
             actions={
-              <button type="button" onClick={() => setShowNewFee(true)} className="erp-btn-primary">
-                <Plus className="w-3.5 h-3.5" />
-                <span>Add Fee Structure</span>
-              </button>
+              <div className="flex items-center gap-2 flex-wrap">
+                <button type="button" onClick={() => setShowIssueInvoice(true)} className="erp-btn-secondary">
+                  <FilePlus2 className="w-3.5 h-3.5 text-[#0066FF]" />
+                  <span>Issue Student Invoice</span>
+                </button>
+                <button type="button" onClick={() => setShowNewFee(true)} className="erp-btn-primary">
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Fee Structure</span>
+                </button>
+              </div>
             }
           />
 
@@ -843,6 +890,165 @@ export function FinanceModule({
           <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
             <button type="button" onClick={() => setShowNewFee(false)} className="erp-btn-secondary">Cancel</button>
             <button type="submit" className="erp-btn-primary">Save Fee</button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Issue Student Invoice Modal */}
+      <Modal
+        open={showIssueInvoice}
+        onClose={() => setShowIssueInvoice(false)}
+        title="Issue Student Invoice"
+        subtitle="Generates an official fee invoice and posts double-entry receivable accrual"
+      >
+        <form onSubmit={handleIssueInvoice} className="space-y-3.5 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Student</label>
+              <select
+                required
+                value={invoiceForm.studentId}
+                onChange={(e) => setInvoiceForm({ ...invoiceForm, studentId: e.target.value })}
+                className="erp-select w-full"
+              >
+                {studentsList.map((st) => (
+                  <option key={st.id} value={String(st.id)}>
+                    {st.studentCode} · {st.fullName}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Due Date</label>
+              <input
+                type="date"
+                required
+                value={invoiceForm.dueDate}
+                onChange={(e) => setInvoiceForm({ ...invoiceForm, dueDate: e.target.value })}
+                className="erp-input font-mono"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="sm:col-span-2">
+              <label className="block font-semibold text-slate-700 mb-1">Invoice Title</label>
+              <input
+                required
+                value={invoiceForm.title}
+                onChange={(e) => setInvoiceForm({ ...invoiceForm, title: e.target.value })}
+                className="erp-input"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Discount (ETB)</label>
+              <input
+                type="number"
+                min={0}
+                value={invoiceForm.discountEtb}
+                onChange={(e) => setInvoiceForm({ ...invoiceForm, discountEtb: Number(e.target.value) })}
+                className="erp-input font-mono"
+              />
+            </div>
+          </div>
+
+          {feeStructures.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] text-slate-500">Quick-add from schedule:</span>
+              {feeStructures.slice(0, 4).map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() =>
+                    setInvoiceForm((prev) => ({
+                      ...prev,
+                      items: [...prev.items, { description: f.name, category: f.category, amountEtb: f.amountCents / 100 }],
+                    }))
+                  }
+                  className="px-2 py-0.5 text-[11px] font-medium bg-[#EEF5FF] text-[#0052CC] border border-[#BFDBFE] rounded hover:bg-[#DCEBFF] cursor-pointer"
+                >
+                  + {f.name}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="font-semibold text-slate-700">Line Items</span>
+              <button
+                type="button"
+                onClick={() =>
+                  setInvoiceForm((prev) => ({
+                    ...prev,
+                    items: [...prev.items, { description: 'Fee Item', category: 'OTHER', amountEtb: 500 }],
+                  }))
+                }
+                className="text-[#0066FF] font-semibold hover:underline cursor-pointer"
+              >
+                + Add Line
+              </button>
+            </div>
+            {invoiceForm.items.map((item, idx) => (
+              <div key={idx} className="grid grid-cols-12 gap-2 items-center">
+                <input
+                  required
+                  value={item.description}
+                  onChange={(e) => {
+                    const next = [...invoiceForm.items];
+                    next[idx] = { ...next[idx], description: e.target.value };
+                    setInvoiceForm({ ...invoiceForm, items: next });
+                  }}
+                  placeholder="Description"
+                  className="erp-input col-span-5"
+                />
+                <select
+                  value={item.category}
+                  onChange={(e) => {
+                    const next = [...invoiceForm.items];
+                    next[idx] = { ...next[idx], category: e.target.value };
+                    setInvoiceForm({ ...invoiceForm, items: next });
+                  }}
+                  className="erp-select col-span-3"
+                >
+                  {['TUITION', 'REGISTRATION', 'EXAMINATION', 'LABORATORY', 'TRANSPORT', 'LIBRARY', 'UNIFORM', 'OTHER'].map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+                <input
+                  type="number"
+                  min={1}
+                  required
+                  value={item.amountEtb}
+                  onChange={(e) => {
+                    const next = [...invoiceForm.items];
+                    next[idx] = { ...next[idx], amountEtb: Number(e.target.value) };
+                    setInvoiceForm({ ...invoiceForm, items: next });
+                  }}
+                  className="erp-input font-mono col-span-3"
+                />
+                {invoiceForm.items.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setInvoiceForm((prev) => ({
+                        ...prev,
+                        items: prev.items.filter((_, i) => i !== idx),
+                      }))
+                    }
+                    className="col-span-1 p-1.5 text-rose-600 hover:bg-rose-50 rounded cursor-pointer"
+                    aria-label="Remove line"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+            <button type="button" onClick={() => setShowIssueInvoice(false)} className="erp-btn-secondary">Cancel</button>
+            <button type="submit" className="erp-btn-primary">Issue Invoice</button>
           </div>
         </form>
       </Modal>
